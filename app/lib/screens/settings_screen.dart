@@ -6,7 +6,6 @@ import '../core/links.dart';
 import '../data/app_state.dart';
 import '../l10n/l10n.dart';
 import '../theme/tokens.dart';
-import 'admin_screen.dart';
 import 'blocked_screen.dart';
 import 'photo_capture_screen.dart';
 import 'profile_setup_screen.dart';
@@ -31,7 +30,7 @@ const commonTimeZones = [
   'Pacific/Honolulu',
 ];
 
-/// Account and app settings: profile, feed language, time zone, admin pages,
+/// Account and app settings: profile, feed language, time zone,
 /// sign-out and account deletion.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key, required this.state});
@@ -237,14 +236,6 @@ class SettingsScreen extends StatelessWidget {
                 subtitle: Text(t('{0} · 쓴 날은 이 시간대의 날짜로 세요.', [me.timeZone])),
                 onTap: () => _pickTimeZone(context),
               ),
-              if (me.isAdmin) ...[
-                _Header(t('운영')),
-                ListTile(
-                  leading: const Icon(Icons.admin_panel_settings_outlined),
-                  title: Text(t('관리자 페이지')),
-                  onTap: () => _push(context, (_) => AdminScreen(state: state)),
-                ),
-              ],
               ListTile(
                 leading: const Icon(Icons.block),
                 title: Text(t('차단한 사람')),

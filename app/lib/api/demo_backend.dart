@@ -179,7 +179,85 @@ class DemoBackend implements Backend {
   Future<void> reviewPost(String postId, {required bool publish}) async => _queue.removeWhere((q) => q.id == postId);
 
   @override
-  Future<void> removePost(String postId, {String note = ''}) async => _posts.removeWhere((p) => p.id == postId);
+  Future<void> removePost(String postId, {String note = ''}) async {
+    final i = _posts.indexWhere((p) => p.id == postId);
+    if (i < 0) return;
+    _removed.add(_posts.removeAt(i));
+    _adminLog.add(AdminLogLine(text: 'remove_post', note: note, adminHandle: _me.handle, at: _clock()));
+  }
+
+  /// Posts an admin took down, which can be put back.
+  final _removed = <Post>[];
+  final _adminLog = <AdminLogLine>[];
+  final _notes = <String, List<AdminLogLine>>{};
+  final _until = <String, DateTime>{};
+
+  AdminPost _adminPost(Post p, String status) => AdminPost(
+    id: p.id,
+    authorId: p.authorId,
+    authorHandle: p.authorHandle,
+    authorName: p.authorName,
+    body: p.body,
+    status: status,
+    removedByAdmin: status == 'deleted',
+    empathies: p.empathyCount,
+    createdAt: p.createdAt,
+  );
+
+  @override
+  Future<AdminPostsPage> adminPosts({
+    String query = '',
+    String status = 'all',
+    String? authorId,
+    String? before,
+  }) async {
+    final q = query.toLowerCase();
+    final all = [
+      if (status == 'all' || status == 'published')
+        for (final p in _posts) _adminPost(p, 'published'),
+      if (status == 'all' || status == 'deleted')
+        for (final p in _removed) _adminPost(p, 'deleted'),
+    ];
+    return AdminPostsPage([
+      for (final p in all)
+        if ((authorId == null || p.authorId == authorId) &&
+            (q.isEmpty || p.body.toLowerCase().contains(q) || p.authorHandle.contains(q)))
+          p,
+    ], null);
+  }
+
+  @override
+  Future<void> restorePost(String postId, {String note = ''}) async {
+    final i = _removed.indexWhere((p) => p.id == postId);
+    if (i < 0) throw const ApiException(404, 'not_found');
+    _posts.insert(0, _removed.removeAt(i));
+    _adminLog.add(AdminLogLine(text: 'restore_post', note: note, adminHandle: _me.handle, at: _clock()));
+  }
+
+  @override
+  Future<AdminUserDetail> adminUser(String userId) async {
+    final user = (await searchUsers(''))
+        .firstWhere((u) => u.id == userId, orElse: () => throw const ApiException(404, 'not_found'));
+    return AdminUserDetail(
+      user: AdminUser(
+        id: user.id,
+        handle: user.handle,
+        displayName: user.displayName,
+        posts: user.posts,
+        suspended: user.suspended,
+        suspendedUntil: _until[userId],
+        createdAt: DateTime(2026, 11, 1),
+      ),
+      source: 'invite · SAENG2K7',
+      posts: (await adminPosts(authorId: userId)).items,
+      history: _adminLog.reversed.toList(),
+      notes: _notes[userId] ?? const [],
+    );
+  }
+
+  @override
+  Future<void> addAdminNote(String userId, String body) async =>
+      (_notes[userId] ??= []).insert(0, AdminLogLine(text: body, adminHandle: _me.handle, at: _clock()));
 
   @override
   Future<List<AdminUser>> searchUsers(String query) async {
@@ -194,13 +272,24 @@ class DemoBackend implements Backend {
             displayName: p.authorName,
             posts: _posts.where((x) => x.authorId == p.authorId).length,
             suspended: _suspended.contains(p.authorId),
+            suspendedUntil: _until[p.authorId],
+            createdAt: DateTime(2026, 11, 1),
           ),
     ];
   }
 
   @override
-  Future<void> setSuspended(String userId, {required bool suspended, String reason = ''}) async =>
-      suspended ? _suspended.add(userId) : _suspended.remove(userId);
+  Future<void> setSuspended(String userId, {required bool suspended, String reason = '', int? days}) async {
+    suspended ? _suspended.add(userId) : _suspended.remove(userId);
+    if (suspended && days != null) {
+      _until[userId] = _clock().add(Duration(days: days));
+    } else {
+      _until.remove(userId);
+    }
+    _adminLog.add(
+      AdminLogLine(text: suspended ? 'suspend' : 'unsuspend', note: reason, adminHandle: _me.handle, at: _clock()),
+    );
+  }
 
   @override
   Future<void> removePhoto(String userId) async {}

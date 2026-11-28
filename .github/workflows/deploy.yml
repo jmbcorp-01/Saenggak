@@ -34,7 +34,8 @@ jobs:
       - name: Build the web app
         working-directory: app
         # No --dart-define: the deployed app reads its settings from config.json.
-        run: flutter pub get && flutter build web --release
+        # The admin console is built beside it, into build/web/admin.
+        run: flutter pub get && flutter build web --release && ./tool/build_admin.sh
 
       - uses: actions/setup-node@v4
         with:

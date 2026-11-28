@@ -299,6 +299,52 @@ export interface AdminUser {
   recentBlocks: number;
   suspendedAt: string | null;
   suspendedReason: string | null;
+  /** When a suspension for a set time ends; null while it is open-ended. */
+  suspendedUntil?: string | null;
+}
+
+export type AdminPostStatus = 'published' | 'blocked' | 'deleted';
+
+/** A post as the admin console lists it, in any state. */
+export interface AdminPost {
+  id: string;
+  authorId: string;
+  authorHandle: string;
+  authorName: string;
+  body: string;
+  status: AdminPostStatus;
+  /** Deleted by an admin rather than by its writer, so it can be put back. */
+  removedByAdmin: boolean;
+  blockedReason: string | null;
+  empathies: number;
+  reports: number;
+  createdAt: string;
+}
+
+export interface AdminPostQuery {
+  q: string;
+  status: AdminPostStatus | 'all';
+  authorId?: string;
+  before?: string;
+}
+
+export interface AdminUserDetail extends AdminUser {
+  source: { code: string; channel: string } | null;
+  followers: number;
+  following: number;
+  empathiesReceived: number;
+  recentPosts: AdminPost[];
+  reports: {
+    id: string;
+    reason: string;
+    note: string;
+    reporterHandle: string;
+    postBody: string | null;
+    createdAt: string;
+    resolvedAt: string | null;
+  }[];
+  history: { action: string; note: string; adminHandle: string | null; at: string }[];
+  notes: { id: string; body: string; adminHandle: string | null; at: string }[];
 }
 
 export type ReviewDecision = 'publish' | 'keep_blocked';
@@ -314,7 +360,16 @@ export interface AdminRepository extends ReportAdmin {
   removePost(postId: string, adminId: string, note: string): Promise<boolean>;
   /** Matches handle or name; empty [query] lists the newest people. */
   searchUsers(query: string, limit: number): Promise<AdminUser[]>;
-  setSuspended(userId: string, adminId: string, suspended: boolean, reason: string): Promise<boolean>;
+  /** [days] sets when the suspension ends by itself; without it, it lasts until lifted. */
+  setSuspended(userId: string, adminId: string, suspended: boolean, reason: string, days?: number): Promise<boolean>;
+  /** Posts in any state, newest first, by words, state or writer. */
+  findPosts(query: AdminPostQuery, limit: number): Promise<AdminPost[]>;
+  /** Puts back a post an admin took down. False if there is none. */
+  restorePost(postId: string, adminId: string, note: string): Promise<boolean>;
+  /** Everything the console shows about one person, or null. */
+  userDetail(userId: string): Promise<AdminUserDetail | null>;
+  /** False if there is no such person. */
+  addNote(userId: string, adminId: string, body: string): Promise<boolean>;
   /** Clears the profile photo and returns its key, or false if there is no such user. */
   removePhoto(userId: string, adminId: string): Promise<{ previous: string | null } | false>;
 }

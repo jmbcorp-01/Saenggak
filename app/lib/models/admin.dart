@@ -35,6 +35,7 @@ class AdminStats {
 class ReviewItem {
   const ReviewItem({
     required this.id,
+    this.authorId = '',
     required this.authorHandle,
     required this.authorName,
     required this.body,
@@ -45,6 +46,7 @@ class ReviewItem {
 
   factory ReviewItem.fromJson(Map<String, dynamic> j) => ReviewItem(
     id: j['id'] as String,
+    authorId: j['authorId'] as String? ?? '',
     authorHandle: j['authorHandle'] as String,
     authorName: j['authorName'] as String,
     body: j['body'] as String,
@@ -54,6 +56,7 @@ class ReviewItem {
   );
 
   final String id;
+  final String authorId;
   final String authorHandle;
   final String authorName;
   final String body;
@@ -73,6 +76,8 @@ class AdminUser {
     this.recentBlocks = 0,
     this.suspended = false,
     this.suspendedReason,
+    this.suspendedUntil,
+    this.createdAt,
   });
 
   factory AdminUser.fromJson(Map<String, dynamic> j) => AdminUser(
@@ -85,6 +90,8 @@ class AdminUser {
     recentBlocks: (j['recentBlocks'] as num? ?? 0).toInt(),
     suspended: j['suspendedAt'] != null,
     suspendedReason: j['suspendedReason'] as String?,
+    suspendedUntil: _time(j['suspendedUntil']),
+    createdAt: _time(j['createdAt']),
   );
 
   final String id;
@@ -96,6 +103,173 @@ class AdminUser {
   final int recentBlocks;
   final bool suspended;
   final String? suspendedReason;
+
+  /// When a suspension for a set time ends; null while it is open-ended.
+  final DateTime? suspendedUntil;
+  final DateTime? createdAt;
+}
+
+DateTime? _time(Object? v) => v is String ? parseServerTime(v) : null;
+
+/// A post in any state, as the admin console lists it.
+class AdminPost {
+  const AdminPost({
+    required this.id,
+    required this.authorId,
+    required this.authorHandle,
+    required this.authorName,
+    required this.body,
+    required this.status,
+    required this.createdAt,
+    this.removedByAdmin = false,
+    this.blockedReason,
+    this.empathies = 0,
+    this.reports = 0,
+  });
+
+  factory AdminPost.fromJson(Map<String, dynamic> j) => AdminPost(
+    id: j['id'] as String,
+    authorId: j['authorId'] as String,
+    authorHandle: j['authorHandle'] as String,
+    authorName: j['authorName'] as String,
+    body: j['body'] as String,
+    status: j['status'] as String,
+    removedByAdmin: j['removedByAdmin'] as bool? ?? false,
+    blockedReason: j['blockedReason'] as String?,
+    empathies: (j['empathies'] as num? ?? 0).toInt(),
+    reports: (j['reports'] as num? ?? 0).toInt(),
+    createdAt: parseServerTime(j['createdAt'] as String),
+  );
+
+  final String id;
+  final String authorId;
+  final String authorHandle;
+  final String authorName;
+  final String body;
+
+  /// published, blocked or deleted.
+  final String status;
+  final bool removedByAdmin;
+  final String? blockedReason;
+  final int empathies;
+  final int reports;
+  final DateTime createdAt;
+}
+
+/// How a post's state reads in the console.
+String postStatusName(AdminPost p) => switch (p.status) {
+  'published' => t('공개'),
+  'blocked' => t('차단'),
+  _ => p.removedByAdmin ? t('관리자가 내림') : t('작성자가 지움'),
+};
+
+class AdminPostsPage {
+  const AdminPostsPage(this.items, this.next);
+
+  final List<AdminPost> items;
+
+  /// The cursor for the next page, or null at the end.
+  final String? next;
+}
+
+class AdminUserReport {
+  const AdminUserReport({
+    required this.id,
+    required this.reason,
+    required this.reporterHandle,
+    required this.createdAt,
+    this.note = '',
+    this.postBody,
+    this.resolvedAt,
+  });
+
+  factory AdminUserReport.fromJson(Map<String, dynamic> j) => AdminUserReport(
+    id: j['id'] as String,
+    reason: j['reason'] as String,
+    note: j['note'] as String? ?? '',
+    reporterHandle: j['reporterHandle'] as String,
+    postBody: j['postBody'] as String?,
+    createdAt: parseServerTime(j['createdAt'] as String),
+    resolvedAt: _time(j['resolvedAt']),
+  );
+
+  final String id;
+  final String reason;
+  final String note;
+  final String reporterHandle;
+  final String? postBody;
+  final DateTime createdAt;
+  final DateTime? resolvedAt;
+}
+
+/// An admin action on the person or their posts, or a note kept on them.
+class AdminLogLine {
+  const AdminLogLine({required this.text, required this.at, this.adminHandle, this.note = '', this.id});
+
+  final String? id;
+
+  /// The action for history lines, the note itself for notes.
+  final String text;
+  final String note;
+  final String? adminHandle;
+  final DateTime at;
+}
+
+class AdminUserDetail {
+  const AdminUserDetail({
+    required this.user,
+    this.source,
+    this.followers = 0,
+    this.following = 0,
+    this.empathiesReceived = 0,
+    this.posts = const [],
+    this.reports = const [],
+    this.history = const [],
+    this.notes = const [],
+  });
+
+  factory AdminUserDetail.fromJson(Map<String, dynamic> j) {
+    final source = j['source'] as Map<String, dynamic>?;
+    return AdminUserDetail(
+      user: AdminUser.fromJson(j),
+      source: source == null ? null : '${source['channel']} · ${source['code']}',
+      followers: (j['followers'] as num? ?? 0).toInt(),
+      following: (j['following'] as num? ?? 0).toInt(),
+      empathiesReceived: (j['empathiesReceived'] as num? ?? 0).toInt(),
+      posts: [for (final p in j['recentPosts'] as List? ?? const []) AdminPost.fromJson(p as Map<String, dynamic>)],
+      reports: [for (final r in j['reports'] as List? ?? const []) AdminUserReport.fromJson(r as Map<String, dynamic>)],
+      history: [
+        for (final h in (j['history'] as List? ?? const []).cast<Map<String, dynamic>>())
+          AdminLogLine(
+            text: h['action'] as String,
+            note: h['note'] as String? ?? '',
+            adminHandle: h['adminHandle'] as String?,
+            at: parseServerTime(h['at'] as String),
+          ),
+      ],
+      notes: [
+        for (final n in (j['notes'] as List? ?? const []).cast<Map<String, dynamic>>())
+          AdminLogLine(
+            id: n['id'] as String?,
+            text: n['body'] as String,
+            adminHandle: n['adminHandle'] as String?,
+            at: parseServerTime(n['at'] as String),
+          ),
+      ],
+    );
+  }
+
+  final AdminUser user;
+
+  /// Where they came from, as channel · code.
+  final String? source;
+  final int followers;
+  final int following;
+  final int empathiesReceived;
+  final List<AdminPost> posts;
+  final List<AdminUserReport> reports;
+  final List<AdminLogLine> history;
+  final List<AdminLogLine> notes;
 }
 
 /// Why the content filter held a post, in words.

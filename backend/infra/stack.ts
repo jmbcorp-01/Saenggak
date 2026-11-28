@@ -216,9 +216,10 @@ export class SaenggakStack extends Stack {
       schedule: events.Schedule.rate(Duration.minutes(1)),
       targets: [new targets.LambdaFunction(push, { event: events.RuleTargetInput.fromObject({ job: 'send' }) })],
     });
-    // Deletes old rate-limit rows, admin logs and resolved reports each day.
+    // Deletes old rate-limit rows, admin logs and resolved reports, and ends
+    // suspensions whose time is up. Hourly, so a 1-day suspension ends on time.
     new events.Rule(this, 'DailyCleanup', {
-      schedule: events.Schedule.cron({ hour: '18', minute: '30' }), // 03:30 in Korea
+      schedule: events.Schedule.rate(Duration.hours(1)),
       targets: [new targets.LambdaFunction(fn('cleanup', 60))],
     });
 
@@ -375,7 +376,11 @@ export class SaenggakStack extends Stack {
       ['/admin/review', M.GET, adminIntegration],
       ['/admin/posts/{id}/review', M.POST, adminIntegration],
       ['/admin/posts/{id}/remove', M.POST, adminIntegration],
+      ['/admin/posts', M.GET, adminIntegration],
+      ['/admin/posts/{id}/restore', M.POST, adminIntegration],
       ['/admin/users', M.GET, adminIntegration],
+      ['/admin/users/{id}', M.GET, adminIntegration],
+      ['/admin/users/{id}/notes', M.POST, adminIntegration],
       ['/admin/users/{id}/suspension', M.PUT, adminIntegration],
       ['/admin/users/{id}/photo', M.DELETE, adminIntegration],
       ['/admin/reports', M.GET, adminIntegration],
@@ -449,6 +454,37 @@ export class SaenggakStack extends Stack {
         domainNames: [domain.domain, `www.${domain.domain}`],
         certificate: acm.Certificate.fromCertificateArn(this, 'SiteCertificate', domain.certificateArn),
       }),
+    });
+    // The admin console at /admin: its own small app in the same bucket.
+    // Every path under it opens its index.html, and search engines are told
+    // to stay out. Only admins get past its sign-in; the API checks again.
+    const toAdminApp = new cloudfront.Function(this, 'AdminConsolePath', {
+      runtime: cloudfront.FunctionRuntime.JS_2_0,
+      code: cloudfront.FunctionCode.fromInline(
+        [
+          'function handler(event) {',
+          '  var r = event.request;',
+          "  if (r.uri === '/admin') return { statusCode: 301, statusDescription: 'Moved', headers: { location: { value: '/admin/' } } };",
+          "  if (!/\\.[a-z0-9]+$/i.test(r.uri)) r.uri = '/admin/index.html';",
+          '  return r;',
+          '}',
+        ].join('\n'),
+      ),
+    });
+    const noIndex = new cloudfront.ResponseHeadersPolicy(this, 'AdminConsoleHeaders', {
+      securityHeadersBehavior: {
+        contentTypeOptions: { override: true },
+        frameOptions: { frameOption: cloudfront.HeadersFrameOption.DENY, override: true },
+        referrerPolicy: { referrerPolicy: cloudfront.HeadersReferrerPolicy.SAME_ORIGIN, override: true },
+        strictTransportSecurity: { accessControlMaxAge: Duration.days(365), includeSubdomains: true, override: true },
+      },
+      customHeadersBehavior: { customHeaders: [{ header: 'X-Robots-Tag', value: 'noindex, nofollow', override: true }] },
+    });
+    cdn.addBehavior('/admin*', origins.S3BucketOrigin.withOriginAccessControl(site), {
+      viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+      cachePolicy: webCache,
+      responseHeadersPolicy: noIndex,
+      functionAssociations: [{ function: toAdminApp, eventType: cloudfront.FunctionEventType.VIEWER_REQUEST }],
     });
     // Where people reach the site: its own domain once set, else CloudFront's.
     const webHost = domain ? domain.domain : cdn.distributionDomainName;

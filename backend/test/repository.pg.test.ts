@@ -319,6 +319,36 @@ describe.skipIf(!url)('AuroraRepository on Postgres', () => {
     expect(log.rows.map((r) => r.action)).toEqual(['publish', 'remove_post', 'suspend', 'unsuspend', 'remove_photo']);
   });
 
+  it('runs the admin console: posts in any state, restore, one person in full, notes, timed suspension', async () => {
+    const admin = new AuroraAdminRepository('arn:cluster', 'arn:secret', 'test', new PgDataApi(client) as unknown as RDSDataClient);
+    const ADMIN = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+    const removed = (await admin.findPosts({ q: '', status: 'deleted', authorId: C }, 30)).find((p) => p.body === 'held for review');
+    expect(removed).toMatchObject({ status: 'deleted', removedByAdmin: true, authorHandle: 'cc' });
+    expect((await admin.findPosts({ q: 'HELD for', status: 'all' }, 30)).map((p) => p.id)).toContain(removed!.id);
+    expect(await admin.findPosts({ q: '100%', status: 'all' }, 30)).toEqual([]);
+
+    expect(await admin.restorePost(removed!.id, ADMIN, '오판')).toBe(true);
+    expect(await admin.restorePost(removed!.id, ADMIN, '오판')).toBe(false);
+    expect((await repo.feed(A, { following: false, authorId: C, limit: 30 })).some((p) => p.id === removed!.id)).toBe(true);
+
+    expect(await admin.addNote(C, ADMIN, '첫 경고')).toBe(true);
+    expect(await admin.addNote('dddddddd-dddd-4ddd-8ddd-dddddddddddd', ADMIN, 'x')).toBe(false);
+    const detail = await admin.userDetail(C);
+    expect(detail).toMatchObject({ handle: 'cc', notes: [{ body: '첫 경고' }] });
+    expect(detail!.recentPosts.some((p) => p.id === removed!.id)).toBe(true);
+    expect(detail!.history.map((h) => h.action)).toEqual(expect.arrayContaining(['restore_post', 'remove_post', 'remove_photo']));
+    expect(await admin.userDetail('dddddddd-dddd-4ddd-8ddd-dddddddddddd')).toBeNull();
+
+    expect(await admin.setSuspended(C, ADMIN, true, '도배', 7)).toBe(true);
+    const until = (await admin.userDetail(C))!.suspendedUntil!;
+    expect(Date.parse(until) - Date.now()).toBeGreaterThan(6.9 * 86_400_000);
+    // The hourly cleanup lifts it once its time is up.
+    await client.query(`UPDATE users SET suspended_until = now() - interval '1 minute' WHERE id = $1`, [C]);
+    for (const sql of CLEANUP_SQL) await client.query(sql);
+    expect(await repo.isSuspended(C)).toBe(false);
+    expect((await admin.userDetail(C))!.history[0]).toMatchObject({ action: 'unsuspend', note: '기간 만료' });
+  });
+
   it('deletes an account with everything it made', async () => {
     const D = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
     await repo.saveProfile(D, { handle: 'dd', displayName: 'dd', bio: '', locale: 'ko', timeZone: 'Asia/Seoul' });

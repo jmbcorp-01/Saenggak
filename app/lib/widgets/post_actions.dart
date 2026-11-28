@@ -6,7 +6,7 @@ import '../core/nav.dart';
 import '../data/app_state.dart';
 import '../l10n/l10n.dart';
 import '../models/post.dart';
-import '../screens/admin_screen.dart' show askNote;
+import 'ask_note.dart';
 import '../screens/compose_screen.dart';
 import '../screens/profile_screen.dart';
 import '../theme/tokens.dart';

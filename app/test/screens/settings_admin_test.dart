@@ -4,7 +4,6 @@ import 'package:saenggak/api/demo_backend.dart';
 import 'package:saenggak/data/app_state.dart';
 import 'package:saenggak/l10n/l10n.dart';
 import 'package:saenggak/main.dart';
-import 'package:saenggak/models/admin.dart';
 import 'package:saenggak/models/social.dart';
 
 Future<AppState> openSettings(WidgetTester tester, {DemoBackend? backend}) async {
@@ -72,44 +71,9 @@ void main() {
     expect(find.text('계정을 삭제했어요.'), findsOneWidget);
   });
 
-  testWidgets('admins review held posts and suspend people', (tester) async {
-    final backend = DemoBackend()
-      ..hold(
-        ReviewItem(
-          id: 'held-1',
-          authorHandle: 'minjun',
-          authorName: '민준',
-          body: '판단을 보류한 글',
-          blockedReason: 'classifier_declined',
-          createdAt: DateTime.now(),
-        ),
-      );
-    await openSettings(tester, backend: backend);
-    await tester.ensureVisible(find.text('관리자 페이지'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('관리자 페이지'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('판단을 보류한 글'), findsOneWidget);
-    expect(find.text('필터가 판단 보류'), findsOneWidget);
-    await tester.tap(find.text('피드에 올리기'));
-    await tester.pumpAndSettle();
-    expect(find.text('검토할 글이 없어요.'), findsOneWidget);
-
-    await tester.tap(find.text('사람'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('관리').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('정지'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).last, '반복 광고');
-    await tester.tap(find.widgetWithText(TextButton, '정지'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('정지됨'), findsOneWidget);
-
-    await tester.tap(find.text('통계'));
-    await tester.pumpAndSettle();
-    expect(find.text('정지된 사람'), findsOneWidget);
+  testWidgets('settings no longer hold the admin pages, which moved to the console at /admin', (tester) async {
+    await openSettings(tester);
+    expect(find.text('관리자 페이지'), findsNothing);
   });
 
   testWidgets('a post can be reported, its author blocked, and the report handled by an admin', (tester) async {
@@ -162,22 +126,5 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('님이 내 생각에 공감했어요.'), findsOneWidget);
     expect(state.unreadNotifications, 0);
-  });
-
-  testWidgets('admins see open reports and can dismiss one', (tester) async {
-    final backend = DemoBackend();
-    final state = AppState(backend: backend);
-    await state.start();
-    final post = state.feed.firstWhere((p) => !p.isMine);
-    await backend.report(postId: post.id, reason: 'abuse');
-    await openSettings(tester, backend: backend);
-    await tester.tap(find.text('관리자 페이지'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('신고').first);
-    await tester.pumpAndSettle();
-    expect(find.text(reportReasons['abuse']!), findsOneWidget);
-    await tester.tap(find.text('문제 없음'));
-    await tester.pumpAndSettle();
-    expect(find.text('처리할 신고가 없어요.'), findsOneWidget);
   });
 }

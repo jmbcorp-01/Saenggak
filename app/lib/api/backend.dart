@@ -60,8 +60,18 @@ abstract class Backend {
   Future<void> reviewPost(String postId, {required bool publish});
   Future<void> removePost(String postId, {String note = ''});
   Future<List<AdminUser>> searchUsers(String query);
-  Future<void> setSuspended(String userId, {required bool suspended, String reason = ''});
+
+  /// [days] (1, 7 or 30) makes the suspension end by itself.
+  Future<void> setSuspended(String userId, {required bool suspended, String reason = '', int? days});
   Future<void> removePhoto(String userId);
+
+  /// Posts in any state for the admin console; [status] is all, published, blocked or deleted.
+  Future<AdminPostsPage> adminPosts({String query = '', String status = 'all', String? authorId, String? before});
+
+  /// Puts back a post an admin took down.
+  Future<void> restorePost(String postId, {String note = ''});
+  Future<AdminUserDetail> adminUser(String userId);
+  Future<void> addAdminNote(String userId, String body);
 
   Future<FeedPage> feed({required String lang, bool following = false, String? authorId, String? before});
 
