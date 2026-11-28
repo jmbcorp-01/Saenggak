@@ -34,12 +34,38 @@ function setup() {
     reviewPost: async (id: string, by: string, d: ReviewDecision) => (log.push(`${d} ${id} by ${by}`), id === POST),
     removePost: async (id: string, _by: string, note: string) => (log.push(`remove ${id} ${note}`), id === POST),
     searchUsers: async (q: string) => (log.push(`search ${q}`), []),
-    setSuspended: async (id: string, _by: string, on: boolean, reason: string) => (
-      log.push(`${on ? 'suspend' : 'unsuspend'} ${id} ${reason}`), id === USER
+    setSuspended: async (id: string, _by: string, on: boolean, reason: string, days?: number) => (
+      log.push(`${on ? 'suspend' : 'unsuspend'} ${id} ${reason}${days ? ` ${days}d` : ''}`), id === USER
     ),
     removePhoto: async (id: string) => (id === USER ? { previous: 'photos/u/a.jpg' } : false),
     openReports: async () => [],
     resolveReport: async (id: string) => (log.push(`resolve ${id}`), id === '7'),
+    findPosts: async (q) => (log.push(`posts ${q.status} ${q.q} ${q.authorId ?? '-'}`), []),
+    restorePost: async (id: string, _by: string, note: string) => (log.push(`restore ${id} ${note}`), id === POST),
+    userDetail: async (id: string) =>
+      id === USER
+        ? {
+            id: USER,
+            handle: 'haru',
+            displayName: '하루',
+            bio: '',
+            photoKey: 'photos/u/a.jpg',
+            createdAt: '2026-11-01',
+            posts: 3,
+            recentBlocks: 0,
+            suspendedAt: null,
+            suspendedReason: null,
+            source: null,
+            followers: 1,
+            following: 2,
+            empathiesReceived: 5,
+            recentPosts: [],
+            reports: [],
+            history: [],
+            notes: [],
+          }
+        : null,
+    addNote: async (id: string, _by: string, body: string) => (log.push(`note ${id} ${body}`), id === USER),
   };
   const handler = adminHandler({
     admin,
@@ -121,5 +147,51 @@ describe('admin pages', () => {
     expect(parse(await handler(event('POST /admin/reports/{id}/resolve', { pathParameters: { id: '7' } }))).status).toBe(204);
     expect(parse(await handler(event('POST /admin/reports/{id}/resolve', { pathParameters: { id: 'x' } }))).status).toBe(400);
     expect(log).toEqual(['resolve 7']);
+  });
+
+  it('finds posts in any state, and only with a known state', async () => {
+    const { handler, log } = setup();
+    const ok = parse(
+      await handler(event('GET /admin/posts', { queryStringParameters: { q: '@haru', status: 'deleted', author: USER } })),
+    );
+    expect(ok.status).toBe(200);
+    expect(ok.body).toEqual({ items: [], next: null });
+    expect(log).toEqual([`posts deleted haru ${USER}`]);
+    expect(parse(await handler(event('GET /admin/posts', { queryStringParameters: { status: 'gone' } }))).status).toBe(400);
+    expect(parse(await handler(event('GET /admin/posts', { queryStringParameters: { author: 'x' } }))).status).toBe(400);
+  });
+
+  it('puts back a post an admin took down', async () => {
+    const { handler, log } = setup();
+    const r = await handler(event('POST /admin/posts/{id}/restore', { pathParameters: { id: POST }, body: '{"note":"오판"}' }));
+    expect(parse(r).status).toBe(204);
+    expect(log).toEqual([`restore ${POST} 오판`]);
+    const missing = await handler(event('POST /admin/posts/{id}/restore', { pathParameters: { id: USER } }));
+    expect(parse(missing).status).toBe(404);
+  });
+
+  it('shows one person in full and keeps notes on them', async () => {
+    const { handler, log } = setup();
+    const r = parse(await handler(event('GET /admin/users/{id}', { pathParameters: { id: USER } })));
+    expect(r.status).toBe(200);
+    expect(r.body.empathiesReceived).toBe(5);
+    expect(r.body).toHaveProperty('photoUrl');
+    expect(parse(await handler(event('GET /admin/users/{id}', { pathParameters: { id: POST } }))).status).toBe(404);
+
+    const note = await handler(event('POST /admin/users/{id}/notes', { pathParameters: { id: USER }, body: '{"body":" 경고함 "}' }));
+    expect(parse(note).status).toBe(201);
+    expect(log).toEqual([`note ${USER} 경고함`]);
+    const empty = await handler(event('POST /admin/users/{id}/notes', { pathParameters: { id: USER }, body: '{"body":" "}' }));
+    expect(parse(empty).status).toBe(400);
+  });
+
+  it('suspends for a set number of days, or until lifted', async () => {
+    const { handler, log } = setup();
+    const put = (body: string) =>
+      handler(event('PUT /admin/users/{id}/suspension', { pathParameters: { id: USER }, body }));
+    expect(parse(await put('{"suspended":true,"reason":"도배","days":7}')).status).toBe(200);
+    expect(parse(await put('{"suspended":true,"reason":"도배"}')).status).toBe(200);
+    expect(parse(await put('{"suspended":true,"days":3}')).status).toBe(400);
+    expect(log).toEqual([`suspend ${USER} 도배 7d`, `suspend ${USER} 도배`]);
   });
 });

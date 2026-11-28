@@ -1,0 +1,108 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../api/backend.dart';
+import '../api/cognito_auth.dart';
+import '../l10n/l10n.dart';
+import '../screens/auth_screen.dart';
+import '../theme/tokens.dart';
+import 'console.dart';
+
+enum _Phase { checking, signIn, notAdmin, ready }
+
+/// The admin console's app: sign in, make sure the account is an admin,
+/// then the console. Without [auth] (the demo) it goes straight in.
+class AdminApp extends StatefulWidget {
+  const AdminApp({super.key, required this.backend, this.auth, this.signedIn = false});
+
+  final Backend backend;
+  final CognitoAuth? auth;
+
+  /// A saved session was restored.
+  final bool signedIn;
+
+  @override
+  State<AdminApp> createState() => _AdminAppState();
+}
+
+class _AdminAppState extends State<AdminApp> {
+  late _Phase _phase = widget.auth == null || widget.signedIn ? _Phase.checking : _Phase.signIn;
+  String _handle = '';
+
+  @override
+  void initState() {
+    super.initState();
+    if (_phase == _Phase.checking) _check();
+  }
+
+  /// Only people in the admins group get the console; the server checks again on every call.
+  Future<void> _check() async {
+    setState(() => _phase = _Phase.checking);
+    try {
+      final me = await widget.backend.me();
+      if (!mounted) return;
+      setState(() {
+        _handle = me?.handle ?? '';
+        _phase = me?.isAdmin == true ? _Phase.ready : _Phase.notAdmin;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _phase = _Phase.signIn);
+    }
+  }
+
+  Future<void> _signOut() async {
+    await widget.auth?.signOut();
+    if (mounted) setState(() => _phase = widget.auth == null ? _Phase.checking : _Phase.signIn);
+    if (widget.auth == null) _check();
+  }
+
+  Widget _home() => switch (_phase) {
+    _Phase.checking => const Scaffold(body: Center(child: CircularProgressIndicator())),
+    _Phase.signIn => _Narrow(
+      child: AuthScreen(auth: widget.auth!, signUp: false, onSignedIn: _check),
+    ),
+    _Phase.notAdmin => Scaffold(
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              t('관리자 계정이 아니에요.'),
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: SgColors.ink),
+            ),
+            const SizedBox(height: 8),
+            Text(t('관리자 그룹에 있는 계정으로 로그인해 주세요.'), style: SgText.small),
+            const SizedBox(height: 16),
+            OutlinedButton(onPressed: _signOut, child: Text(t('다른 계정으로 로그인'))),
+          ],
+        ),
+      ),
+    ),
+    _Phase.ready => AdminConsole(backend: widget.backend, adminHandle: _handle, onSignOut: _signOut),
+  };
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: t('생각 관리자'),
+    locale: Locale(AppLang.instance.value),
+    supportedLocales: [for (final l in supportedLangs) Locale(l)],
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
+    debugShowCheckedModeBanner: false,
+    theme: buildTheme(SgColors.palette),
+    home: _home(),
+  );
+}
+
+/// The sign-in screen at phone width in the middle of a wide window.
+class _Narrow extends StatelessWidget {
+  const _Narrow({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: SgColors.band,
+    child: Center(
+      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480), child: child),
+    ),
+  );
+}

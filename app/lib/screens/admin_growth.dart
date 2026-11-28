@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../admin/common.dart' show auditActionName;
 import '../api/backend.dart';
 import '../l10n/l10n.dart';
 import '../models/growth.dart';
@@ -643,23 +644,7 @@ class AdminAuditTab extends StatelessWidget {
 
   final Backend backend;
 
-  static String _action(String a) => switch (a) {
-    'remove_post' => t('글 내림'),
-    'publish' => t('검토 후 올림'),
-    'keep_blocked' => t('검토 후 차단 유지'),
-    'resolve_report' => t('신고 처리'),
-    'suspend' => t('정지'),
-    'unsuspend' => t('정지 풀기'),
-    'remove_photo' => t('사진 지움'),
-    'promo_approve' => t('홍보 승인'),
-    'promo_skip' => t('홍보 건너뜀'),
-    'promo_posted' => t('홍보 직접 올림'),
-    'promo_withdrawn' => t('홍보 내림'),
-    'link_code' => t('유입 링크 만듦'),
-    'question_approved' => t('질문 승인'),
-    'question_draft' => t('질문 초안 저장'),
-    _ => a,
-  };
+  static String _action(String a) => auditActionName(a);
 
   @override
   Widget build(BuildContext context) {

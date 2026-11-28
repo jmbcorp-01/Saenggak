@@ -6,7 +6,7 @@ import 'package:http/http.dart' as http;
 /// Server settings. Mobile builds get them at build time:
 ///   flutter run --dart-define=API_URL=https://... \
 ///     --dart-define=COGNITO_REGION=us-east-1 --dart-define=COGNITO_CLIENT_ID=...
-/// The deployed web app reads them from config.json next to index.html, which
+/// The deployed web app (and the console at /admin) reads them from /config.json, which
 /// the deploy writes from the stack outputs. Without either, the app runs on
 /// the offline demo backend.
 class ApiConfig {
@@ -43,7 +43,7 @@ class ApiConfig {
     if (!fromEnvironment.isDemo || !web) return fromEnvironment;
     try {
       final res = await (client ?? http.Client())
-          .get(Uri.base.resolve('config.json'))
+          .get(Uri.base.resolve('/config.json'))
           .timeout(const Duration(seconds: 5));
       if (res.statusCode != 200) return fromEnvironment;
       return ApiConfig.fromJson(jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>);

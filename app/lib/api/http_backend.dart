@@ -176,8 +176,40 @@ class HttpBackend implements Backend {
           .toList();
 
   @override
-  Future<void> setSuspended(String userId, {required bool suspended, String reason = ''}) async =>
-      _ok(await _send('PUT', 'admin/users/$userId/suspension', body: {'suspended': suspended, 'reason': reason}));
+  Future<void> setSuspended(String userId, {required bool suspended, String reason = '', int? days}) async => _ok(
+    await _send(
+      'PUT',
+      'admin/users/$userId/suspension',
+      body: {'suspended': suspended, 'reason': reason, 'days': ?days},
+    ),
+  );
+
+  @override
+  Future<AdminPostsPage> adminPosts({
+    String query = '',
+    String status = 'all',
+    String? authorId,
+    String? before,
+  }) async {
+    final j = _ok(
+      await _send('GET', 'admin/posts', query: {'q': query, 'status': status, 'author': ?authorId, 'before': ?before}),
+    );
+    return AdminPostsPage([
+      for (final p in j['items'] as List) AdminPost.fromJson(p as Map<String, dynamic>),
+    ], j['next'] as String?);
+  }
+
+  @override
+  Future<void> restorePost(String postId, {String note = ''}) async =>
+      _ok(await _send('POST', 'admin/posts/$postId/restore', body: {'note': note}));
+
+  @override
+  Future<AdminUserDetail> adminUser(String userId) async =>
+      AdminUserDetail.fromJson(_ok(await _send('GET', 'admin/users/$userId')));
+
+  @override
+  Future<void> addAdminNote(String userId, String body) async =>
+      _ok(await _send('POST', 'admin/users/$userId/notes', body: {'body': body}));
 
   @override
   Future<void> removePhoto(String userId) async => _ok(await _send('DELETE', 'admin/users/$userId/photo'));

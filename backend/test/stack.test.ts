@@ -23,7 +23,7 @@ describe('SaenggakStack', () => {
   });
 
   it('protects every route with the Cognito JWT authorizer, except the public pages', () => {
-    template.resourceCountIs('AWS::ApiGatewayV2::Route', 62);
+    template.resourceCountIs('AWS::ApiGatewayV2::Route', 66);
     const routes = Object.values(template.findResources('AWS::ApiGatewayV2::Route'));
     const open = routes.filter((r) => r.Properties.AuthorizationType !== 'JWT').map((r) => r.Properties.RouteKey);
     expect(open.sort()).toEqual(['GET /public/i/{code}', 'GET /public/p/{id}', 'GET /public/sitemap-posts.xml']);
@@ -106,9 +106,34 @@ describe('SaenggakStack', () => {
     });
   });
 
-  it('cleans up old rows daily and keeps logs three months', () => {
-    template.hasResourceProperties('AWS::Events::Rule', { ScheduleExpression: 'cron(30 18 * * ? *)' });
+  it('cleans up old rows hourly and keeps logs three months', () => {
+    template.hasResourceProperties('AWS::Events::Rule', { ScheduleExpression: 'rate(1 hour)' });
     template.hasResourceProperties('AWS::Logs::LogGroup', { RetentionInDays: 90 });
+  });
+
+  it('serves the admin console at /admin, out of search results', () => {
+    template.hasResourceProperties('AWS::CloudFront::Distribution', {
+      DistributionConfig: Match.objectLike({
+        CacheBehaviors: Match.arrayWith([Match.objectLike({ PathPattern: '/admin*' })]),
+      }),
+    });
+    template.hasResourceProperties('AWS::CloudFront::ResponseHeadersPolicy', {
+      ResponseHeadersPolicyConfig: Match.objectLike({
+        CustomHeadersConfig: { Items: [Match.objectLike({ Header: 'X-Robots-Tag', Value: 'noindex, nofollow' })] },
+      }),
+    });
+    const fn = Object.values(template.findResources('AWS::CloudFront::Function')).find((f) =>
+      String(f.Properties.FunctionCode).includes('/admin/index.html'),
+    );
+    const handler = new Function(`${fn!.Properties.FunctionCode}; return handler;`)() as (e: unknown) => {
+      uri?: string;
+      statusCode?: number;
+    };
+    const at = (uri: string) => handler({ request: { uri } });
+    expect(at('/admin').statusCode).toBe(301);
+    expect(at('/admin/').uri).toBe('/admin/index.html');
+    expect(at('/admin/users').uri).toBe('/admin/index.html');
+    expect(at('/admin/main.dart.js').uri).toBe('/admin/main.dart.js');
   });
 
   it('has an admins group for the admin pages', () => {

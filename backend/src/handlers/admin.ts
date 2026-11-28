@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { pickCandidates } from '../growth/agent.js';
 import { isChannel, LINK_CODE } from '../growth/codes.js';
-import type { AdminRepository, PhotoStore } from '../services/ports.js';
+import type { AdminPostQuery, AdminRepository, PhotoStore } from '../services/ports.js';
 import type { GrowthAdmin, PromoStatus } from '../services/growthPorts.js';
 import { AuroraAdminRepository } from '../services/adminRepository.js';
 import { ClaudeCopywriter } from '../services/copywriter.js';
@@ -11,6 +11,9 @@ import { photoUrl, S3PhotoStore } from '../services/photos.js';
 import { isUuid, json, parseBody, safely, userId, type Event } from './http.js';
 
 const PAGE_SIZE = 30;
+const POST_STATUSES = ['all', 'published', 'blocked', 'deleted'] as const;
+/** Suspensions for a set time; without days one lasts until lifted. */
+const SUSPENSION_DAYS: unknown[] = [1, 7, 30];
 export const ADMIN_GROUP = 'admins';
 
 type Deps = {
@@ -56,8 +59,12 @@ const note = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, 500) : '
  *   GET    /admin/review?before=<createdAt>      blocked posts awaiting review
  *   POST   /admin/posts/{id}/review              { decision: 'publish' | 'keep_blocked' }
  *   POST   /admin/posts/{id}/remove              { note }
+ *   GET    /admin/posts?q=&status=&author=&before=   posts in any state, for the console
+ *   POST   /admin/posts/{id}/restore             { note }  puts back a post an admin took down
  *   GET    /admin/users?q=<handle or name>
- *   PUT    /admin/users/{id}/suspension          { suspended, reason }
+ *   GET    /admin/users/{id}                     posts, reports, history and notes for one person
+ *   POST   /admin/users/{id}/notes               { body }
+ *   PUT    /admin/users/{id}/suspension          { suspended, reason, days?: 1 | 7 | 30 }
  *   DELETE /admin/users/{id}/photo
  *   GET    /admin/reports                        open reports, newest first
  *   POST   /admin/reports/{id}/resolve           { note }
@@ -104,6 +111,43 @@ export const adminHandler = (deps: Deps) =>
         return done ? json(204, null) : json(404, { error: 'not_found' });
       }
 
+      case 'GET /admin/posts': {
+        const qs = event.queryStringParameters ?? {};
+        const status = qs.status ?? 'all';
+        if (!POST_STATUSES.includes(status as (typeof POST_STATUSES)[number])) return json(400, { error: 'bad_request' });
+        if (qs.author && !isUuid(qs.author)) return json(400, { error: 'bad_request' });
+        const before = qs.before && !Number.isNaN(Date.parse(qs.before)) ? qs.before : undefined;
+        const items = await admin.findPosts(
+          {
+            q: (qs.q ?? '').trim().replace(/^@/, '').slice(0, 80),
+            status: status as AdminPostQuery['status'],
+            authorId: qs.author || undefined,
+            before,
+          },
+          PAGE_SIZE,
+        );
+        const last = items.at(-1);
+        return json(200, { items, next: items.length === PAGE_SIZE && last ? last.createdAt : null });
+      }
+
+      case 'POST /admin/posts/{id}/restore': {
+        if (!isUuid(id)) return json(400, { error: 'bad_request' });
+        const done = await admin.restorePost(id, me, note(parseBody(event)?.note));
+        return done ? json(204, null) : json(404, { error: 'not_found' });
+      }
+
+      case 'GET /admin/users/{id}': {
+        if (!isUuid(id)) return json(400, { error: 'bad_request' });
+        const detail = await admin.userDetail(id);
+        return detail ? json(200, { ...detail, photoUrl: photoUrl(detail.photoKey) }) : json(404, { error: 'not_found' });
+      }
+
+      case 'POST /admin/users/{id}/notes': {
+        const body = text(parseBody(event)?.body, 1000);
+        if (!isUuid(id) || !body) return json(400, { error: 'bad_request' });
+        return (await admin.addNote(id, me, body)) ? json(201, null) : json(404, { error: 'not_found' });
+      }
+
       case 'GET /admin/users': {
         const q = (event.queryStringParameters?.q ?? '').trim().toLowerCase().replace(/^@/, '').slice(0, 40);
         const users = await admin.searchUsers(q, PAGE_SIZE);
@@ -113,8 +157,12 @@ export const adminHandler = (deps: Deps) =>
       case 'PUT /admin/users/{id}/suspension': {
         const b = parseBody(event);
         if (!isUuid(id) || typeof b?.suspended !== 'boolean') return json(400, { error: 'bad_request' });
+        if (b.days !== undefined && b.days !== null && !SUSPENSION_DAYS.includes(b.days)) {
+          return json(400, { error: 'bad_request' });
+        }
         if (id === me && b.suspended) return json(400, { error: 'self' });
-        const done = await admin.setSuspended(id, me, b.suspended, note(b.reason));
+        const days = typeof b.days === 'number' ? b.days : undefined;
+        const done = await admin.setSuspended(id, me, b.suspended, note(b.reason), days);
         return done ? json(200, { suspended: b.suspended }) : json(404, { error: 'not_found' });
       }
 
