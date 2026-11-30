@@ -80,9 +80,11 @@ way.
 - `https://saenggak.app/get` sends an iPhone to the App Store and an Android
   phone to Google Play, and shows a computer a page with both. The web start
   screen's QR code (on a computer) and 앱 설치하기 button (on a phone) use it.
-- The store links default to `https://apps.apple.com/app/id6839521849` and
-  `https://play.google.com/store/apps/details?id=app.saenggak`. Set the GitHub
-  Actions variables `IOS_APP_URL` or `ANDROID_APP_URL` only to override them. Then rerun the
+- The App Store link defaults to `https://apps.apple.com/app/id6839521849`
+  (set `IOS_APP_URL` only to override it). Google Play has no default while
+  the listing is in review: once it is live, set the GitHub Actions variable
+  `ANDROID_APP_URL` to `https://play.google.com/store/apps/details?id=app.saenggak`
+  and rerun the deploy. Until then Android phones get the page with the web app. Then rerun the
   deploy.
 - People installing from a store type the invite code on the profile screen
   themselves; the store does not pass it on.
