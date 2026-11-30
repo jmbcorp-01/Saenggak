@@ -48,7 +48,11 @@ jobs:
       # The render role is made by the stack, in the same account as the deploy role.
       - name: Render role
         id: role
-        run: echo "arn=$(echo '${{ vars.AWS_DEPLOY_ROLE_ARN }}' | cut -d: -f1-5):role/saenggak-promo-render" >> "$GITHUB_OUTPUT"
+        env:
+          DEPLOY_ROLE: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+        run: |
+          account="$(echo "$DEPLOY_ROLE" | cut -d: -f5)"
+          echo "arn=arn:aws:iam::${account}:role/saenggak-promo-render" >> "$GITHUB_OUTPUT"
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ steps.role.outputs.arn }}
