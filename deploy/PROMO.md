@@ -89,6 +89,55 @@ way.
 - Public post pages (`/p/{id}`) exist only for posts whose writer allows
   sharing, and `/sitemap-posts.xml` lists them for search engines.
 
+## Growth goals and outreach targets
+
+Two admin console pages (/admin, under 성장) for reaching people by hand.
+
+- **성장 목표**: how many people are on Saenggak now, the next of the 10, 100,
+  1,000 and 10,000 goals, the pace over the last two weeks with the days left
+  at that pace, when each goal was reached, and a short list of what to do
+  at the current stage.
+- **홍보 대상**: groups of people likely to write on Saenggak (an age band, a
+  gender or any, interests, who they are and why the app fits), and where
+  each group gathers.
+  1. **Claude에게 추천받기** suggests groups. They arrive as 추천 (검토 필요);
+     tap 사용 on the ones worth working on, or add one with 새 묶음.
+  2. **모이는 곳 찾기** looks for places: Claude suggests hashtags,
+     communities, cafes and media (marked 직접 확인 필요, since they are
+     guesses), and each search API with a key finds real ones with numbers
+     for the group's first three search words.
+  3. **홍보글 쓰기** drafts a message for one place, with the place's own
+     invite link (`/i/o-…`), so clicks and sign-ups add up per place and per
+     group. Edit it, copy it, send or post it yourself, then tap 보냈어요.
+
+Nothing on these pages is sent automatically. Messages to people go out by
+hand: Korean law (정보통신망법 제50조) forbids advertising messages without
+the recipient's consent, and cafes and communities have their own rules for
+promotion boards.
+
+### Search keys (optional)
+
+Without keys only Claude's suggestions appear. To find real channels and
+cafes, add these to the same *Instagram and Threads tokens* secret
+(`SocialTokens…`) in the Secrets Manager console, next to the Meta values:
+
+```json
+{
+  "youtubeApiKey": "…",
+  "naverClientId": "…",
+  "naverClientSecret": "…"
+}
+```
+
+- **YouTube**: in the Google Cloud console, enable **YouTube Data API v3**
+  and create an API key (restrict it to that API). The free quota is 10,000
+  units a day; one search for a group uses about 300.
+- **Naver**: at developers.naver.com, register an application with the
+  **검색** API and copy its Client ID and Client Secret. The free quota is
+  25,000 calls a day.
+
+No redeploy is needed; the page shows which searches are on.
+
 ## Cost
 
 The agent adds a few Lambda runs a day, a handful of short Claude calls and

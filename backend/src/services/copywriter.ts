@@ -49,13 +49,19 @@ export class ClaudeCopywriter implements Copywriter {
     if (client) this.client = Promise.resolve(client);
   }
 
-  private async ask<T>(system: string, schema: Record<string, unknown>, input: object, maxTokens: number): Promise<T> {
+  protected async ask<T>(
+    system: string,
+    schema: Record<string, unknown>,
+    input: object,
+    maxTokens: number,
+    model = MODERATION_MODEL,
+  ): Promise<T> {
     const client = await (this.client ??= defaultClient().catch((e) => {
       this.client = undefined;
       throw e;
     }));
     const response = await client.messages.create({
-      model: MODERATION_MODEL,
+      model,
       max_tokens: maxTokens,
       system,
       output_config: { effort: 'low', format: { type: 'json_schema', schema } },

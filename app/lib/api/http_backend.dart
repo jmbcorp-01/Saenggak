@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import '../core/typing_session.dart';
 import '../models/admin.dart';
 import '../models/growth.dart';
+import '../models/outreach.dart';
 import '../models/post.dart';
 import '../models/profile.dart';
 import '../models/publish_outcome.dart';
@@ -436,4 +437,71 @@ class HttpBackend implements Backend {
   }) async => AdminQuestion.fromJson(
     _ok(await _send('PUT', 'admin/questions/$day', body: {'textKo': textKo, 'textEn': textEn, 'approve': approve})),
   );
+
+  @override
+  Future<GoalProgress> adminGoals() async => GoalProgress.fromJson(_ok(await _send('GET', 'admin/goals')));
+
+  @override
+  Future<List<Persona>> personas({String? status}) async =>
+      (_ok(await _send('GET', 'admin/personas', query: status == null ? null : {'status': status}))['items'] as List)
+          .cast<Map<String, dynamic>>()
+          .map(Persona.fromJson)
+          .toList();
+
+  @override
+  Future<int> suggestPersonas({int count = 4}) async =>
+      (_ok(await _send('POST', 'admin/personas/suggest', body: {'count': count}))['added'] as num).toInt();
+
+  @override
+  Future<String> savePersona(Map<String, dynamic> form, {String? id}) async {
+    if (id != null) {
+      _ok(await _send('PUT', 'admin/personas/$id', body: form));
+      return id;
+    }
+    return _ok(await _send('POST', 'admin/personas', body: form))['id'] as String;
+  }
+
+  @override
+  Future<void> setPersonaStatus(String id, String status) async =>
+      _ok(await _send('PUT', 'admin/personas/$id', body: {'status': status}));
+
+  @override
+  Future<PersonaPlaces> personaPlaces(String personaId) async {
+    final j = _ok(await _send('GET', 'admin/personas/$personaId/places'));
+    return PersonaPlaces(
+      Persona.fromJson(j['persona'] as Map<String, dynamic>),
+      (j['places'] as List).cast<Map<String, dynamic>>().map(OutreachPlace.fromJson).toList(),
+      (j['finders'] as List? ?? const []).cast<String>(),
+    );
+  }
+
+  @override
+  Future<FindReport> findPlaces(String personaId) async =>
+      FindReport.fromJson(_ok(await _send('POST', 'admin/personas/$personaId/find')));
+
+  @override
+  Future<void> addPlace(
+    String personaId, {
+    required String kind,
+    required String name,
+    String url = '',
+    String audience = '',
+    String note = '',
+  }) async => _ok(
+    await _send(
+      'POST',
+      'admin/personas/$personaId/places',
+      body: {'kind': kind, 'name': name, 'url': url, 'audience': audience, 'note': note},
+    ),
+  );
+
+  @override
+  Future<void> updatePlace(String placeId, {String? status, String? draft}) async =>
+      _ok(await _send('PUT', 'admin/places/$placeId', body: {'status': ?status, 'draft': ?draft}));
+
+  @override
+  Future<({String draft, String link})> draftOutreach(String placeId) async {
+    final j = _ok(await _send('POST', 'admin/places/$placeId/draft'));
+    return (draft: j['draft'] as String, link: j['link'] as String);
+  }
 }

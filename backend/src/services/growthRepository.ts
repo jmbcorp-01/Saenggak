@@ -29,7 +29,7 @@ const MIN_FEATURE_SCORE = 40;
 const KST = `'Asia/Seoul'`;
 
 /** Active from day N after joining: a post or a 공감 at or after it. u = users, :n = N. */
-const ACTIVE_FROM = (n: string) => `(EXISTS (SELECT 1 FROM posts p WHERE p.author_id = u.id AND p.status <> 'deleted'
+export const ACTIVE_FROM = (n: string) => `(EXISTS (SELECT 1 FROM posts p WHERE p.author_id = u.id AND p.status <> 'deleted'
                            AND p.created_at >= u.created_at + make_interval(days => ${n}))
         OR EXISTS (SELECT 1 FROM empathies e WHERE e.user_id = u.id AND e.created_at >= u.created_at + make_interval(days => ${n})))`;
 

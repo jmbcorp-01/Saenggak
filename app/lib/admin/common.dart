@@ -36,6 +36,11 @@ String auditActionName(String a) => switch (a) {
   'link_code' => t('유입 링크 만듦'),
   'question_approved' => t('질문 승인'),
   'question_draft' => t('질문 초안 저장'),
+  'persona_add' => t('홍보 대상 묶음 추가'),
+  'persona_active' => t('홍보 대상 묶음 사용'),
+  'persona_suggested' => t('홍보 대상 묶음 편집'),
+  'persona_archived' => t('홍보 대상 묶음 보관'),
+  _ when a.startsWith('place_') => t('홍보 장소 상태 바꿈'),
   _ => a,
 };
 

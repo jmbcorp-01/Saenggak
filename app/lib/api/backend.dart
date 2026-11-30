@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import '../core/typing_session.dart';
 import '../models/admin.dart';
 import '../models/growth.dart';
+import '../models/outreach.dart';
 import '../models/post.dart';
 import '../models/profile.dart';
 import '../models/publish_outcome.dart';
@@ -172,6 +173,28 @@ abstract class Backend {
     required String textEn,
     required bool approve,
   });
+
+  /// Outreach: user-count goals, personas and the places they gather.
+  Future<GoalProgress> adminGoals();
+
+  /// [status] is null for active and suggested, or archived, or all.
+  Future<List<Persona>> personas({String? status});
+
+  /// Claude suggests [count] personas, kept as suggestions; returns how many.
+  Future<int> suggestPersonas({int count = 4});
+
+  /// Adds a persona as active, or with [id] saves its form. Returns its id.
+  Future<String> savePersona(Map<String, dynamic> form, {String? id});
+  Future<void> setPersonaStatus(String id, String status);
+  Future<PersonaPlaces> personaPlaces(String personaId);
+  Future<FindReport> findPlaces(String personaId);
+
+  /// Throws [ApiException] `taken` when the place is already listed.
+  Future<void> addPlace(String personaId, {required String kind, required String name, String url = '', String audience = '', String note = ''});
+  Future<void> updatePlace(String placeId, {String? status, String? draft});
+
+  /// Claude drafts the message for one place, with its own invite link.
+  Future<({String draft, String link})> draftOutreach(String placeId);
 }
 
 class FeedPage {

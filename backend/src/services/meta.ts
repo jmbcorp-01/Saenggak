@@ -13,6 +13,10 @@ export interface SocialTokens {
   threadsToken?: string;
   instagramUserId?: string;
   instagramToken?: string;
+  /** For finding outreach places: a YouTube Data API key, and Naver search API keys. */
+  youtubeApiKey?: string;
+  naverClientId?: string;
+  naverClientSecret?: string;
 }
 
 export const THREADS_API = 'https://graph.threads.net/v1.0';
