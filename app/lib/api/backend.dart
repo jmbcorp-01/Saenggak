@@ -8,6 +8,7 @@ import '../models/post.dart';
 import '../models/profile.dart';
 import '../models/publish_outcome.dart';
 import '../models/social.dart';
+import '../models/video.dart';
 
 /// Everything the app asks of the server. [HttpBackend] talks to the AWS API;
 /// [DemoBackend] keeps sample data in memory for development and tests.
@@ -190,11 +191,28 @@ abstract class Backend {
   Future<FindReport> findPlaces(String personaId);
 
   /// Throws [ApiException] `taken` when the place is already listed.
-  Future<void> addPlace(String personaId, {required String kind, required String name, String url = '', String audience = '', String note = ''});
+  Future<void> addPlace(
+    String personaId, {
+    required String kind,
+    required String name,
+    String url = '',
+    String audience = '',
+    String note = '',
+  });
   Future<void> updatePlace(String placeId, {String? status, String? draft});
 
   /// Claude drafts the message for one place, with its own invite link.
   Future<({String draft, String link})> draftOutreach(String placeId);
+
+  /// Promo videos: [tab] is review, scheduled or done.
+  Future<VideoPage> promoVideos(String tab);
+
+  /// Approves for [at], or for tonight at 9 in Korea; or skips.
+  Future<void> decideVideo(String id, {required bool approve, String? caption, DateTime? at});
+
+  /// [status] is posted (put up by hand) or rendered (back to review).
+  Future<void> markVideo(String id, String status);
+  Future<VideoAutoSettings> saveVideoSettings(VideoAutoSettings settings);
 }
 
 class FeedPage {

@@ -1,0 +1,17 @@
+{
+  "name": "saenggak-promo",
+  "private": true,
+  "description": "Saenggak's promo videos: hand-drawn HTML scenes rendered to vertical video.",
+  "type": "module",
+  "scripts": {
+    "render": "node render.mjs",
+    "daily": "node daily.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@aws-sdk/client-cloudformation": "3.1177.0",
+    "@aws-sdk/client-lambda": "3.1177.0",
+    "@aws-sdk/client-s3": "3.1177.0",
+    "playwright": "1.63.0"
+  }
+}

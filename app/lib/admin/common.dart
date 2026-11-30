@@ -41,6 +41,12 @@ String auditActionName(String a) => switch (a) {
   'persona_suggested' => t('홍보 대상 묶음 편집'),
   'persona_archived' => t('홍보 대상 묶음 보관'),
   _ when a.startsWith('place_') => t('홍보 장소 상태 바꿈'),
+  'video_approve' => t('홍보 영상 승인'),
+  'video_skip' => t('홍보 영상 건너뜀'),
+  'video_posted' => t('홍보 영상 직접 올림'),
+  'video_rendered' => t('홍보 영상 검토로 되돌림'),
+  'video_auto_on' => t('영상 자동 게시 켬'),
+  'video_auto_off' => t('영상 자동 게시 설정'),
   _ => a,
 };
 

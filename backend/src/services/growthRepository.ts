@@ -338,7 +338,7 @@ export class AuroraGrowthRepository extends AuroraRepository implements GrowthRe
        FROM link_codes l
        LEFT JOIN signup_sources s ON s.code = l.code
        LEFT JOIN users u ON u.id = s.user_id
-       WHERE l.channel <> 'promo'
+       WHERE l.channel NOT IN ('promo', 'video')
        GROUP BY l.code
        UNION ALL
        SELECT '*', 'invite', '', NULL,
@@ -350,6 +350,11 @@ export class AuroraGrowthRepository extends AuroraRepository implements GrowthRe
               (SELECT count(*) FROM link_clicks c JOIN promo_items i ON i.link_code = c.code),
               count(u.id), count(u.id) FILTER (WHERE ${ACTIVE_FROM('7')})
        FROM signup_sources s JOIN users u ON u.id = s.user_id WHERE s.channel = 'promo'
+       UNION ALL
+       SELECT '*', 'video', '', NULL,
+              (SELECT count(*) FROM link_clicks c JOIN promo_videos v ON v.link_code = c.code),
+              count(u.id), count(u.id) FILTER (WHERE ${ACTIVE_FROM('7')})
+       FROM signup_sources s JOIN users u ON u.id = s.user_id WHERE s.channel = 'video'
        ORDER BY 4 DESC NULLS FIRST LIMIT :limit`,
       { limit },
     );

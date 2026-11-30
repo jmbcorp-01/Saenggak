@@ -55,6 +55,8 @@ export class ClaudeCopywriter implements Copywriter {
     input: object,
     maxTokens: number,
     model = MODERATION_MODEL,
+    /** Pictures sent before the JSON input, as JPEG bytes. */
+    images: Uint8Array[] = [],
   ): Promise<T> {
     const client = await (this.client ??= defaultClient().catch((e) => {
       this.client = undefined;
@@ -65,7 +67,20 @@ export class ClaudeCopywriter implements Copywriter {
       max_tokens: maxTokens,
       system,
       output_config: { effort: 'low', format: { type: 'json_schema', schema } },
-      messages: [{ role: 'user', content: JSON.stringify(input) }],
+      messages: [
+        {
+          role: 'user',
+          content: images.length
+            ? [
+                ...images.map((img) => ({
+                  type: 'image' as const,
+                  source: { type: 'base64' as const, media_type: 'image/jpeg' as const, data: Buffer.from(img).toString('base64') },
+                })),
+                { type: 'text' as const, text: JSON.stringify(input) },
+              ]
+            : JSON.stringify(input),
+        },
+      ],
     });
     const block = response.content.find((b) => b.type === 'text');
     if (response.stop_reason === 'refusal' || !block || block.type !== 'text') throw new Error('no draft');

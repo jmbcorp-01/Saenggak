@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>생각 · 새벽 창가</title>
+<style>html,body{margin:0;background:#111;height:100%}canvas{display:block;height:100vh;margin:0 auto}</style>
+</head>
+<body>
+<canvas></canvas>
+<script type="module">
+// Dawn by a window: the sky warms from night blue to peach, steam rises from
+// a mug on the sill, dust drifts in the first light, and the day's thought
+// is written on the glass.
+import { H, TIMING, W, endCard, grain, lerp, mix, rng, scene, sketch, span, story, vignette } from './lib.js';
+
+const motes = (() => {
+  const r = rng(91);
+  return Array.from({ length: 46 }, () => ({ x: r() * W, y: 300 + r() * 1300, s: 1.5 + r() * 3.5, v: 6 + r() * 14, p: r() * 6.28 }));
+})();
+
+scene(TIMING.length, (ctx, t, data) => {
+  const dawn = span(t, 0, 12);
+  // Sky through the window.
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, mix('#1d2747', '#f2b48a', dawn));
+  sky.addColorStop(0.55, mix('#3a3f66', '#f7d6b0', dawn));
+  sky.addColorStop(1, mix('#4b4668', '#fbe7cc', dawn));
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, H);
+  // The sun, rising behind distant hills.
+  const sunY = lerp(1450, 1060, dawn);
+  const glow = ctx.createRadialGradient(W * 0.62, sunY, 10, W * 0.62, sunY, 520);
+  glow.addColorStop(0, `rgba(255,236,200,${0.25 + dawn * 0.6})`);
+  glow.addColorStop(1, 'rgba(255,236,200,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = mix('#2a2c45', '#c98f74', dawn);
+  const hills = [];
+  for (let x = -20; x <= W + 20; x += 40) hills.push([x, 1300 + Math.sin(x / 170) * 40 + Math.sin(x / 61) * 12]);
+  sketch(ctx, [[-20, H], ...hills, [W + 20, H]], t, { wobble: 3, seed: 2, close: true });
+  ctx.fill();
+
+  // Dust in the light.
+  for (const m of motes) {
+    const y = m.y - ((t * m.v) % 400);
+    const x = m.x + Math.sin(t * 0.6 + m.p) * 18;
+    ctx.fillStyle = `rgba(255,245,225,${0.12 + 0.35 * dawn})`;
+    ctx.beginPath();
+    ctx.arc(x, y, m.s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Window frame and the sill, in warm dark wood.
+  const wood = mix('#17131a', '#4a3226', dawn);
+  ctx.fillStyle = wood;
+  ctx.fillRect(0, 0, 70, H);
+  ctx.fillRect(W - 70, 0, 70, H);
+  ctx.fillRect(0, 0, W, 90);
+  ctx.fillRect(W / 2 - 14, 90, 28, 1420);
+  ctx.fillRect(70, 1000, W - 140, 24);
+  ctx.strokeStyle = mix('#08070a', '#2a1c16', dawn);
+  ctx.lineWidth = 5;
+  sketch(ctx, [[70, 90], [W - 70, 90], [W - 70, 1510], [70, 1510]], t, { wobble: 4, seed: 5, close: true });
+  ctx.stroke();
+  ctx.fillStyle = mix('#211a1d', '#6b4a36', dawn);
+  ctx.fillRect(0, 1510, W, H - 1510);
+  ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+  sketch(ctx, [[0, 1512], [W, 1512]], t, { wobble: 3, seed: 6 });
+  ctx.stroke();
+
+  // A mug on the sill, with steam.
+  const mx = 250;
+  const my = 1500;
+  ctx.fillStyle = mix('#cfc6bb', '#f3ece2', dawn);
+  sketch(ctx, [[mx - 70, my - 150], [mx + 70, my - 150], [mx + 62, my], [mx - 62, my]], t, { wobble: 3, seed: 8, close: true });
+  ctx.fill();
+  ctx.strokeStyle = '#3b302b';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(mx + 82, my - 85, 30, -1.2, 1.2);
+  ctx.stroke();
+  ctx.lineCap = 'round';
+  for (let s = 0; s < 3; s++) {
+    const pts = [];
+    for (let k = 0; k <= 20; k++) {
+      const y = my - 170 - k * 14;
+      pts.push([mx - 30 + s * 30 + Math.sin(k / 3 - t * 1.6 + s * 2) * (8 + k * 1.2), y]);
+    }
+    ctx.strokeStyle = `rgba(255,255,255,${0.25 + 0.15 * Math.sin(t + s)})`;
+    ctx.lineWidth = 6;
+    sketch(ctx, pts, t, { wobble: 2, seed: 20 + s });
+    ctx.stroke();
+  }
+
+  // A paper note taped to the glass, where the words are written.
+  const note = span(t, 0.8, 1.8);
+  if (note > 0) {
+    ctx.save();
+    ctx.globalAlpha = note;
+    ctx.translate(W / 2, 640);
+    ctx.rotate(-0.025 + (1 - note) * 0.04);
+    ctx.shadowColor = 'rgba(0,0,0,0.25)';
+    ctx.shadowBlur = 30;
+    ctx.shadowOffsetY = 12;
+    ctx.fillStyle = '#f7f1e6';
+    sketch(ctx, [[-420, -380], [420, -386], [426, 330], [-416, 336]], t, { wobble: 3, seed: 30, close: true });
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+    ctx.fillStyle = 'rgba(214,196,160,0.75)';
+    ctx.fillRect(-70, -410, 140, 52);
+    ctx.restore();
+  }
+  story(ctx, t, data, { color: '#2b2622', top: 450, size: 56, label: '#8a7462', maxWidth: 700 });
+
+  vignette(ctx, 0.35);
+  endCard(ctx, t, span(t, TIMING.endAt, TIMING.endAt + 1.3), data);
+  grain(ctx, t, 0.08);
+});
+</script>
+</body>
+</html>

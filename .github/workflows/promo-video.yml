@@ -1,0 +1,61 @@
+name: Promo videos
+
+# Every morning, renders today's promo videos from the hand-drawn scenes in
+# promo/scenes and hands them to the promo agent, which reviews and scores
+# them. Nothing is posted here: a video goes out only after an admin approves
+# it on the console, or, with auto-posting turned on there, when it passes.
+# Does nothing until the stack is deployed (see deploy/PROMO.md).
+on:
+  schedule:
+    - cron: '30 19 * * *' # 04:30 in Korea
+  workflow_dispatch:
+    inputs:
+      count:
+        description: How many videos for today (1 to 4)
+        default: '2'
+
+permissions:
+  contents: read
+  id-token: write # lets GitHub sign in to AWS without stored keys
+
+concurrency:
+  group: promo-video
+  cancel-in-progress: false
+
+jobs:
+  render:
+    if: vars.AWS_DEPLOY_ROLE_ARN != '' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fonts and ffmpeg
+        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends ffmpeg fonts-noto-cjk
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: promo/package-lock.json
+      - run: npm ci && npx playwright install --with-deps chromium
+        working-directory: promo
+      - run: npm test
+        working-directory: promo
+
+      # The render role is made by the stack, in the same account as the deploy role.
+      - name: Render role
+        id: role
+        run: echo "arn=$(echo '${{ vars.AWS_DEPLOY_ROLE_ARN }}' | cut -d: -f1-5):role/saenggak-promo-render" >> "$GITHUB_OUTPUT"
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ steps.role.outputs.arn }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Render and hand over
+        working-directory: promo
+        env:
+          COUNT: ${{ github.event.inputs.count || '2' }}
+        run: node daily.mjs --count "$COUNT"

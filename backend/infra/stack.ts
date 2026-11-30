@@ -405,6 +405,11 @@ export class SaenggakStack extends Stack {
       ['/admin/personas/{id}/find', M.POST, adminIntegration],
       ['/admin/places/{id}', M.PUT, adminIntegration],
       ['/admin/places/{id}/draft', M.POST, adminIntegration],
+      ['/admin/videos', M.GET, adminIntegration],
+      ['/admin/videos/settings', M.GET, adminIntegration],
+      ['/admin/videos/settings', M.PUT, adminIntegration],
+      ['/admin/videos/{id}/decision', M.POST, adminIntegration],
+      ['/admin/videos/{id}/mark', M.POST, adminIntegration],
       ['/me/sharing', M.GET, growthIntegration],
       ['/me/sharing', M.PUT, growthIntegration],
       ['/posts/{id}/sharing', M.PUT, growthIntegration],
@@ -587,6 +592,33 @@ export class SaenggakStack extends Stack {
     // Approved promo cards are stored next to the photos and served at /photos/promo/*.
     photos.grantPut(admin);
     photos.grantDelete(promoAgent);
+    // The agent reads a rendered video's frames to review them.
+    photos.grantRead(promoAgent, 'photos/promo/videos/*');
+
+    // The daily render workflow on GitHub (.github/workflows/promo-video.yml),
+    // from the main branch only: asks for briefs, uploads the videos, reports back.
+    const github = `arn:aws:iam::${this.account}:oidc-provider/token.actions.githubusercontent.com`;
+    const renderRole = new iam.Role(this, 'PromoRenderRole', {
+      roleName: 'saenggak-promo-render',
+      description: 'GitHub Actions: renders promo videos and hands them to the promo agent',
+      maxSessionDuration: Duration.hours(1),
+      assumedBy: new iam.WebIdentityPrincipal(github, {
+        StringEquals: { 'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com' },
+        StringLike: {
+          'token.actions.githubusercontent.com:sub': [
+            'repo:jmbcorp-01/Saenggak:ref:refs/heads/main',
+            'repo:jmbcorp-01/saenggak:ref:refs/heads/main',
+            'repo:jmbcorp-01@*/Saenggak@*:ref:refs/heads/main',
+            'repo:jmbcorp-01@*/saenggak@*:ref:refs/heads/main',
+          ],
+        },
+      }),
+    });
+    promoAgent.grantInvoke(renderRole);
+    photos.grantPut(renderRole, 'photos/promo/videos/*');
+    renderRole.addToPolicy(
+      new iam.PolicyStatement({ actions: ['cloudformation:DescribeStacks'], resources: [this.stackId] }),
+    );
     photos.grantDelete(api);
     // Account deletion removes the sign-in account as well.
     api.addToRolePolicy(new iam.PolicyStatement({ actions: ['cognito-idp:AdminDeleteUser'], resources: [users.userPoolArn] }));
@@ -655,6 +687,8 @@ export class SaenggakStack extends Stack {
       new CfnOutput(this, 'AuthDomainTarget', { value: authDomain.cloudFrontEndpoint });
     }
     new CfnOutput(this, 'DbClusterArn', { value: db.clusterArn });
+    new CfnOutput(this, 'PromoAgentFunction', { value: promoAgent.functionName });
+    new CfnOutput(this, 'PhotoBucket', { value: photos.bucketName });
   }
 
   /** Google and Apple as sign-in providers, each once its settings are filled in. */

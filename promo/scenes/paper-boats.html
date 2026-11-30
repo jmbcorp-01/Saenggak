@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>생각 · 종이배</title>
+<style>html,body{margin:0;background:#111;height:100%}canvas{display:block;height:100vh;margin:0 auto}</style>
+</head>
+<body>
+<canvas></canvas>
+<script type="module">
+// Paper boats on a quiet stream in the morning: seen from above, the water
+// ripples, leaves drift, and folded boats float past, each one a thought
+// someone let go of. The words appear on the water's still surface.
+import { H, TIMING, W, endCard, grain, rng, scene, sketch, span, story, vignette } from './lib.js';
+
+const boats = (() => {
+  const r = rng(41);
+  return Array.from({ length: 6 }, (_, k) => ({
+    lane: 1200 + k * 110 + r() * 40, delay: k * 2.4 + r() * 1.2, speed: 70 + r() * 40, size: 0.8 + r() * 0.5, tint: k % 2 ? '#fbf6ec' : '#f3e7d3', p: r() * 6,
+  }));
+})();
+const leaves = (() => {
+  const r = rng(43);
+  return Array.from({ length: 14 }, () => ({ x: r() * W, y: r() * H, rot: r() * 6, v: 10 + r() * 25, c: ['#c98a4b', '#d9a25c', '#9fae6a'][Math.floor(r() * 3)] }));
+})();
+
+function boat(ctx, x, y, s, t, tint, seed) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s, s);
+  ctx.rotate(Math.sin(t * 1.1 + seed) * 0.06);
+  // Its shadow on the water.
+  ctx.fillStyle = 'rgba(20,50,60,0.22)';
+  ctx.beginPath();
+  ctx.ellipse(14, 26, 110, 26, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.lineWidth = 3.5;
+  ctx.strokeStyle = '#4c4036';
+  ctx.fillStyle = tint;
+  sketch(ctx, [[-110, 0], [110, 0], [80, 34], [-80, 34]], t, { wobble: 2.5, seed, close: true });
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  sketch(ctx, [[-60, 0], [0, -92], [60, 0]], t, { wobble: 2.5, seed: seed + 1, close: true });
+  ctx.fill();
+  ctx.stroke();
+  sketch(ctx, [[0, -92], [0, 0]], t, { wobble: 2, seed: seed + 2 });
+  ctx.stroke();
+  ctx.restore();
+}
+
+scene(TIMING.length, (ctx, t, data) => {
+  const water = ctx.createLinearGradient(0, 0, W, H);
+  water.addColorStop(0, '#8fc4c0');
+  water.addColorStop(0.5, '#6fa9ad');
+  water.addColorStop(1, '#5a8f99');
+  ctx.fillStyle = water;
+  ctx.fillRect(0, 0, W, H);
+
+  // Morning light on the surface.
+  const sun = ctx.createRadialGradient(W * 0.2, 300, 40, W * 0.2, 300, 900);
+  sun.addColorStop(0, 'rgba(255,248,220,0.55)');
+  sun.addColorStop(1, 'rgba(255,248,220,0)');
+  ctx.fillStyle = sun;
+  ctx.fillRect(0, 0, W, H);
+
+  // Ripples, drawn by hand.
+  ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+  ctx.lineWidth = 3;
+  for (let row = 0; row < 26; row++) {
+    const y = 60 + row * 72;
+    const pts = [];
+    const off = (t * 40 + row * 37) % 260;
+    for (let x = -260 + off; x < W + 60; x += 260) {
+      for (let k = 0; k <= 6; k++) pts.push([x + k * 22, y + Math.sin(k / 6 * Math.PI) * -6 + Math.sin(t + row) * 3]);
+      sketch(ctx, pts.splice(0), t, { wobble: 2, seed: row * 7 + Math.round(x) });
+      ctx.stroke();
+    }
+  }
+
+  // Leaves turning slowly.
+  for (const l of leaves) {
+    const y = (l.y + t * l.v) % (H + 100) - 50;
+    ctx.save();
+    ctx.translate(l.x + Math.sin(t * 0.5 + l.rot) * 20, y);
+    ctx.rotate(l.rot + t * 0.2);
+    ctx.fillStyle = l.c;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 26, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(80,50,30,0.5)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-24, 0);
+    ctx.lineTo(24, 0);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // A soft clearing of still water for the words.
+  const still = ctx.createRadialGradient(W / 2, 620, 40, W / 2, 620, 560);
+  still.addColorStop(0, 'rgba(240,248,244,0.72)');
+  still.addColorStop(0.7, 'rgba(240,248,244,0.5)');
+  still.addColorStop(1, 'rgba(240,248,244,0)');
+  ctx.fillStyle = still;
+  ctx.fillRect(0, 0, W, 1300);
+
+  // Boats drift across the lower half.
+  boats.forEach((b, k) => {
+    const x = -200 + (t - b.delay) * b.speed * 3;
+    if (x < -260 || x > W + 260) return;
+    boat(ctx, x, b.lane + Math.sin(t * 0.8 + b.p) * 10, b.size, t, b.tint, 60 + k * 5);
+  });
+
+  story(ctx, t, data, { color: '#23383d', top: 470, size: 58, label: '#4d6b70' });
+
+  vignette(ctx, 0.3);
+  endCard(ctx, t, span(t, TIMING.endAt, TIMING.endAt + 1.3), data);
+  grain(ctx, t, 0.07);
+});
+</script>
+</body>
+</html>

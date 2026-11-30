@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>생각 · 밤의 불빛</title>
+<style>html,body{margin:0;background:#111;height:100%}canvas{display:block;height:100vh;margin:0 auto}</style>
+</head>
+<body>
+<canvas></canvas>
+<script type="module">
+// Rooftops at night: one by one, windows light up and small warm lights rise
+// from them like lanterns, each someone's thought of the day. They drift up
+// and gather into a faint constellation above the words.
+import { H, TIMING, W, endCard, grain, lerp, rng, scene, sketch, span, story, vignette } from './lib.js';
+
+const stars = (() => {
+  const r = rng(61);
+  return Array.from({ length: 120 }, () => ({ x: r() * W, y: r() * 1300, s: 0.8 + r() * 2.2, p: r() * 6.28 }));
+})();
+const roofs = (() => {
+  const r = rng(67);
+  const out = [];
+  let x = -40;
+  while (x < W + 40) {
+    const w = 120 + r() * 160;
+    out.push({ x, w, top: 1360 + r() * 220, peak: r() < 0.5, windows: Math.floor(2 + r() * 4), seed: Math.floor(r() * 1000) });
+    x += w - 6;
+  }
+  return out;
+})();
+const lanterns = (() => {
+  const r = rng(71);
+  return Array.from({ length: 22 }, (_, k) => ({ x: 80 + r() * (W - 160), from: 1450 + r() * 200, at: 0.5 + k * 0.55 + r() * 0.4, drift: (r() - 0.5) * 120, rest: 160 + r() * 200, p: r() * 6 }));
+})();
+
+scene(TIMING.length, (ctx, t, data) => {
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#0b1026');
+  sky.addColorStop(0.55, '#1b2148');
+  sky.addColorStop(1, '#3a2c4f');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, H);
+
+  for (const s of stars) {
+    ctx.fillStyle = `rgba(255,250,235,${0.25 + 0.35 * (0.5 + 0.5 * Math.sin(t * 1.7 + s.p))})`;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // A thin moon.
+  ctx.fillStyle = '#f6ecd2';
+  ctx.beginPath();
+  ctx.arc(860, 300, 60, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#0f1530';
+  ctx.beginPath();
+  ctx.arc(885, 285, 58, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Lanterns rising, then resting high up and joined by faint lines.
+  const rested = [];
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const l of lanterns) {
+    if (t < l.at) continue;
+    const k = span(t, l.at, l.at + 6);
+    const x = l.x + l.drift * k + Math.sin(t * 0.9 + l.p) * 10;
+    const y = lerp(l.from, l.rest, k);
+    if (k > 0.98) rested.push([x, y]);
+    const g = ctx.createRadialGradient(x, y, 0, x, y, 46);
+    g.addColorStop(0, 'rgba(255,214,140,0.95)');
+    g.addColorStop(0.3, 'rgba(255,170,90,0.45)');
+    g.addColorStop(1, 'rgba(255,150,80,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - 46, y - 46, 92, 92);
+  }
+  ctx.restore();
+  ctx.strokeStyle = 'rgba(255,220,170,0.22)';
+  ctx.lineWidth = 2;
+  for (let i = 1; i < rested.length; i++) {
+    sketch(ctx, [rested[i - 1], rested[i]], t, { wobble: 2, seed: 300 + i });
+    ctx.stroke();
+  }
+
+  // Rooftops, with windows that light up over time.
+  for (const [k, b] of roofs.entries()) {
+    ctx.fillStyle = '#090b18';
+    const pts = b.peak
+      ? [[b.x, H], [b.x, b.top], [b.x + b.w / 2, b.top - 70], [b.x + b.w, b.top], [b.x + b.w, H]]
+      : [[b.x, H], [b.x, b.top], [b.x + b.w, b.top], [b.x + b.w, H]];
+    sketch(ctx, pts, t, { wobble: 3, seed: b.seed, close: true });
+    ctx.fill();
+    ctx.strokeStyle = '#20223a';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    const r = rng(b.seed);
+    for (let w = 0; w < b.windows; w++) {
+      const wx = b.x + 20 + r() * (b.w - 60);
+      const wy = b.top + 50 + r() * 260;
+      const on = span(t, 0.3 + r() * 9, 1.3 + r() * 9);
+      ctx.fillStyle = on > 0 ? `rgba(255,205,130,${0.15 + 0.75 * on})` : 'rgba(40,44,70,0.9)';
+      sketch(ctx, [[wx, wy], [wx + 34, wy], [wx + 34, wy + 44], [wx, wy + 44]], t, { wobble: 1.5, seed: b.seed + w, close: true });
+      ctx.fill();
+    }
+    void k;
+  }
+
+  story(ctx, t, data, { color: '#fbf3e4', glow: 'rgba(255,190,120,0.55)', top: 560, size: 58, label: '#d8c6ad' });
+
+  vignette(ctx, 0.45);
+  endCard(ctx, t, span(t, TIMING.endAt, TIMING.endAt + 1.3), data);
+  grain(ctx, t, 0.07);
+});
+</script>
+</body>
+</html>

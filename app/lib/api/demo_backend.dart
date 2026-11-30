@@ -10,6 +10,7 @@ import '../models/post.dart';
 import '../models/profile.dart';
 import '../models/publish_outcome.dart';
 import '../models/social.dart';
+import '../models/video.dart';
 import 'backend.dart';
 
 /// Sample data kept in memory. Used when no server is configured and in tests.
@@ -936,6 +937,137 @@ class DemoBackend implements Backend {
     }
     throw const ApiException(404, 'not_found');
   }
+
+  // ---- Promo videos ----
+
+  late final Map<String, PromoVideo> _videos = {for (final v in _sampleVideos(_clock())) v.id: v};
+  VideoAutoSettings _videoSettings = const VideoAutoSettings();
+
+  static const _videoTabs = {
+    'review': ['rendered'],
+    'scheduled': ['approved', 'failed'],
+    'done': ['posted', 'skipped', 'expired'],
+  };
+
+  PromoVideo _videoWith(PromoVideo v, {required String status, String? caption, DateTime? at, bool clearAt = false}) =>
+      PromoVideo(
+        id: v.id,
+        day: v.day,
+        template: v.template,
+        status: status,
+        lines: v.lines,
+        question: v.question,
+        caption: caption ?? v.caption,
+        linkCode: v.linkCode,
+        personaName: v.personaName,
+        videoUrl: v.videoUrl,
+        posterUrl: v.posterUrl,
+        score: v.score,
+        blockers: v.blockers,
+        parts: v.parts,
+        notes: v.notes,
+        durationS: v.durationS,
+        scheduledFor: clearAt ? null : (at ?? v.scheduledFor),
+        posted: v.posted,
+        clicks: v.clicks,
+        signups: v.signups,
+      );
+
+  @override
+  Future<VideoPage> promoVideos(String tab) async {
+    final statuses = _videoTabs[tab] ?? const ['rendered'];
+    final items = _videos.values.where((v) => statuses.contains(v.status)).toList()
+      ..sort((a, b) => (b.score ?? -1).compareTo(a.score ?? -1));
+    return VideoPage(items, const [], _videoSettings);
+  }
+
+  @override
+  Future<void> decideVideo(String id, {required bool approve, String? caption, DateTime? at}) async {
+    final v = _videos[id];
+    if (v == null || !const ['rendered', 'approved', 'failed'].contains(v.status)) {
+      throw const ApiException(404, 'not_found');
+    }
+    _videos[id] = _videoWith(
+      v,
+      status: approve ? 'approved' : 'skipped',
+      caption: caption,
+      at: approve ? (at ?? _clock().add(const Duration(hours: 6))) : null,
+      clearAt: !approve,
+    );
+    _log(approve ? 'video_approve' : 'video_skip', id);
+  }
+
+  @override
+  Future<void> markVideo(String id, String status) async {
+    final v = _videos[id];
+    if (v == null) throw const ApiException(404, 'not_found');
+    _videos[id] = _videoWith(v, status: status, clearAt: status == 'rendered');
+    _log('video_$status', id);
+  }
+
+  @override
+  Future<VideoAutoSettings> saveVideoSettings(VideoAutoSettings settings) async {
+    _videoSettings = settings.copyWith(
+      threshold: settings.threshold.clamp(50, 100),
+      perDay: settings.perDay.clamp(1, 5),
+      channels: videoChannels.where(settings.channels.contains).toList(),
+    );
+    _log(settings.enabled ? 'video_auto_on' : 'video_auto_off', _me.id);
+    return _videoSettings;
+  }
+}
+
+List<PromoVideo> _sampleVideos(DateTime now) {
+  final day = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+  return [
+    PromoVideo(
+      id: 'vid-1',
+      day: day,
+      template: 'rain-window',
+      status: 'rendered',
+      lines: const ['퇴근길 버스 창가에', '빗방울을 세다가', '오늘도 잘 버텼다고'],
+      question: '오늘 나에게 해준 말은?',
+      caption: '오늘 하루, 스스로에게 해 준 말이 있나요? 생각에 직접 손으로 남겨 보세요. #생각 #하루한줄 #오늘의질문',
+      linkCode: 'v-demo01',
+      personaName: '퇴근길 직장인',
+      score: 91,
+      parts: const {'hook': 9, 'warmth': 9, 'clarity': 9, 'brand': 8, 'safety': 10},
+      notes: '첫 장면이 차분해서 멈추게 돼요. 마지막 줄이 조금 더 짧으면 좋겠어요.',
+      durationS: 18,
+    ),
+    PromoVideo(
+      id: 'vid-2',
+      day: day,
+      template: 'paper-boats',
+      status: 'rendered',
+      lines: const ['걱정 하나를 접어', '종이배로 띄웠다'],
+      question: '오늘 흘려보낸 걱정은?',
+      caption: '오늘 흘려보내고 싶은 걱정을 한 줄로. #생각 #하루한줄',
+      linkCode: 'v-demo02',
+      score: 74,
+      blockers: const ['readability'],
+      parts: const {'hook': 7, 'warmth': 8, 'clarity': 4, 'brand': 8, 'safety': 10},
+      notes: '물결 위 글자가 배경과 겹쳐 읽기 어려워요.',
+      durationS: 18,
+    ),
+    PromoVideo(
+      id: 'vid-0',
+      day: day,
+      template: 'night-lights',
+      status: 'posted',
+      lines: const ['불 켜진 창마다', '누군가의 생각이'],
+      question: '오늘 마음에 남은 한 장면은?',
+      caption: '같은 밤, 같은 질문. #생각 #오늘의질문',
+      linkCode: 'v-demo00',
+      score: 88,
+      parts: const {'hook': 8, 'warmth': 9, 'clarity': 9, 'brand': 9, 'safety': 10},
+      durationS: 18,
+      scheduledFor: now.subtract(const Duration(hours: 20)),
+      posted: const {'youtube': 'demo', 'instagram': 'demo'},
+      clicks: 38,
+      signups: 4,
+    ),
+  ];
 }
 
 /// Three-word windows within each sentence, for the demo only. The server

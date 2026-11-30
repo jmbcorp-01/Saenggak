@@ -11,6 +11,7 @@ import '../models/post.dart';
 import '../models/profile.dart';
 import '../models/publish_outcome.dart';
 import '../models/social.dart';
+import '../models/video.dart';
 import 'backend.dart';
 import 'cognito_auth.dart';
 
@@ -503,5 +504,34 @@ class HttpBackend implements Backend {
   Future<({String draft, String link})> draftOutreach(String placeId) async {
     final j = _ok(await _send('POST', 'admin/places/$placeId/draft'));
     return (draft: j['draft'] as String, link: j['link'] as String);
+  }
+
+  @override
+  Future<VideoPage> promoVideos(String tab) async {
+    final j = _ok(await _send('GET', 'admin/videos', query: {'tab': tab}));
+    return VideoPage(
+      (j['items'] as List).cast<Map<String, dynamic>>().map(PromoVideo.fromJson).toList(),
+      (j['channels'] as List? ?? const []).cast<String>(),
+      VideoAutoSettings.fromJson(j['settings'] as Map<String, dynamic>? ?? const {}),
+    );
+  }
+
+  @override
+  Future<void> decideVideo(String id, {required bool approve, String? caption, DateTime? at}) async => _ok(
+    await _send(
+      'POST',
+      'admin/videos/$id/decision',
+      body: {'approve': approve, 'caption': ?caption, 'scheduledFor': ?at?.toUtc().toIso8601String()},
+    ),
+  );
+
+  @override
+  Future<void> markVideo(String id, String status) async =>
+      _ok(await _send('POST', 'admin/videos/$id/mark', body: {'status': status}));
+
+  @override
+  Future<VideoAutoSettings> saveVideoSettings(VideoAutoSettings settings) async {
+    final j = _ok(await _send('PUT', 'admin/videos/settings', body: settings.toJson()));
+    return VideoAutoSettings.fromJson(j['settings'] as Map<String, dynamic>);
   }
 }

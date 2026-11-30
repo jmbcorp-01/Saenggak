@@ -13,6 +13,9 @@ import { AuroraOutreachRepository } from '../services/outreachRepository.js';
 import { ClaudeStrategist } from '../services/strategist.js';
 import { isUuid, json, parseBody, safely, userId, type Event } from './http.js';
 import { outreachRoutes, type OutreachDeps } from './outreach.js';
+import { videoRoutes, type VideoDeps } from './videos.js';
+import { AuroraVideoRepository } from '../services/videoRepository.js';
+import { videoPublishersFrom } from '../services/videoPublishers.js';
 
 const PAGE_SIZE = 30;
 const POST_STATUSES = ['all', 'published', 'blocked', 'deleted'] as const;
@@ -20,7 +23,7 @@ const POST_STATUSES = ['all', 'published', 'blocked', 'deleted'] as const;
 const SUSPENSION_DAYS: unknown[] = [1, 7, 30];
 export const ADMIN_GROUP = 'admins';
 
-type Deps = Partial<OutreachDeps> & {
+type Deps = Partial<OutreachDeps> & Partial<VideoDeps> & {
   admin: AdminRepository;
   photoStore: PhotoStore;
   growth: GrowthAdmin;
@@ -82,7 +85,7 @@ const note = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, 500) : '
  *   POST   /admin/links                           { code, channel, label }
  *   GET    /admin/questions?from=<day>
  *   PUT    /admin/questions/{day}                 { textKo, textEn, approve }
- * and the outreach pages in ./outreach.ts.
+ * the outreach pages in ./outreach.ts, and the promo video pages in ./videos.ts.
  */
 export const adminHandler = (deps: Deps) =>
   safely(async (event: Event) => {
@@ -93,6 +96,10 @@ export const adminHandler = (deps: Deps) =>
 
     if (deps.outreach && deps.strategist && deps.finders) {
       const answered = await outreachRoutes(deps as OutreachDeps, event, me);
+      if (answered) return answered;
+    }
+    if (deps.videos && deps.videoChannels) {
+      const answered = await videoRoutes(deps as VideoDeps, event, me);
       if (answered) return answered;
     }
 
@@ -286,6 +293,9 @@ export const handler = (event: Event) =>
         strategist: new ClaudeStrategist(),
         finders: async () => findersFrom(await tokens.read()),
         site: process.env.SITE_URL ?? '',
+        videos: new AuroraVideoRepository(),
+        // Only which accounts have keys; nothing is posted from here.
+        videoChannels: async () => videoPublishersFrom(await tokens.read(), async () => {}).map((p) => p.channel),
       };
     })()),
   )(event);
