@@ -557,11 +557,10 @@ export class SaenggakStack extends Stack {
       });
     }
     for (const f of [growth, publicPages, promoAgent, admin]) f.addEnvironment('SITE_URL', `https://${webHost}`);
-    // Store pages for the invite page's buttons and /get, from GitHub variables once the apps are live.
+    // Store pages for the invite page's buttons and /get; GitHub variables override them.
     for (const [name, value] of [
       ['IOS_APP_URL', process.env.IOS_APP_URL || 'https://apps.apple.com/app/id6839521849'],
-      // Google Play is still in review: set ANDROID_APP_URL once the listing is live.
-      ['ANDROID_APP_URL', process.env.ANDROID_APP_URL],
+      ['ANDROID_APP_URL', process.env.ANDROID_APP_URL || 'https://play.google.com/store/apps/details?id=app.saenggak'],
     ] as const) {
       if (value) publicPages.addEnvironment(name, value);
     }
