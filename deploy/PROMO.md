@@ -77,6 +77,9 @@ way.
   (only the code and the kind of device) and offers the App Store, Google
   Play and the web app. The web button carries the code (`/?c=CODE`), and the
   new profile screen fills it in.
+- `https://saenggak.app/get` sends an iPhone to the App Store and an Android
+  phone to Google Play, and shows a computer a page with both. The web start
+  screen's QR code (on a computer) and 앱 설치하기 button (on a phone) use it.
 - Set the GitHub Actions variable `IOS_APP_URL` to the App Store link once
   the app is listed, and `ANDROID_APP_URL` if the Play link differs from
   `https://play.google.com/store/apps/details?id=app.saenggak`. Then rerun the

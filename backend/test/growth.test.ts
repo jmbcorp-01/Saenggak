@@ -354,6 +354,27 @@ describe('public routes', () => {
     expect(parse(await h()(pub('GET /public/p/{id}', { pathParameters: { id: 'x' } }))).status).toBe(404);
   });
 
+  it('sends a phone straight to its store and shows a computer every way in', async () => {
+    const stores = { ios: 'https://apps.apple.com/app/id1', android: 'https://play.google.com/store/apps/details?id=app.saenggak' };
+    const get = publicHandler({ growth: growthRepo(), site: SITE, stores });
+    const as = (ua: string) => pub('GET /public/get', { headers: { 'accept-language': 'ko', 'user-agent': ua } });
+    const ios = parse(await get(as('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)')));
+    expect(ios.status).toBe(302);
+    expect(ios.headers.location).toBe(stores.ios);
+    expect(ios.headers['cache-control']).toBe('no-store');
+    expect(parse(await get(as('Mozilla/5.0 (Linux; Android 15)'))).headers.location).toBe(stores.android);
+    const pc = parse(await get(as('Mozilla/5.0 (Windows NT 10.0)')));
+    expect(pc.status).toBe(200);
+    expect(String(pc.body)).toContain(stores.ios);
+    expect(String(pc.body)).toContain(stores.android);
+  });
+
+  it('shows the page, not a dead redirect, when the phone has no store listed', async () => {
+    const r = parse(await h()(pub('GET /public/get')));
+    expect(r.status).toBe(200);
+    expect(r.headers['cache-control']).toBe('no-store');
+  });
+
   it('refuses requests that did not come through CloudFront', async () => {
     process.env.ORIGIN_SECRET = 's3cret';
     try {
