@@ -1,18 +1,46 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/l10n.dart';
 import '../theme/tokens.dart';
+import '../widgets/app_qr.dart';
 import '../widgets/appear.dart';
 import '../widgets/drawn_symbol.dart';
 
+/// On the web, whether the browser is on a phone or tablet, where the app
+/// can be installed straight from a button. The installed app never shows
+/// either way to the stores.
+bool get _webOnPhone =>
+    kIsWeb && (defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.android);
+
 /// First screen: what the app is, and the way in.
 class StartScreen extends StatelessWidget {
-  const StartScreen({super.key, required this.onSignUp, required this.onSignIn});
+  const StartScreen({
+    super.key,
+    required this.onSignUp,
+    required this.onSignIn,
+    this.showInstallButton,
+    this.showInstallQr,
+  });
 
   final VoidCallback onSignUp;
   final VoidCallback onSignIn;
+
+  /// The app button for the web on a phone; follows the browser unless set.
+  final bool? showInstallButton;
+
+  /// The QR code for the web on a computer; follows the browser unless set.
+  final bool? showInstallQr;
+
+  bool get _installButton => showInstallButton ?? _webOnPhone;
+  bool get _installQr => showInstallQr ?? (kIsWeb && !_webOnPhone);
+
+  /// The site's /get sends a phone to its store.
+  static Future<void> _openStore() =>
+      launchUrl(kIsWeb ? Uri.base.resolve('/get') : Uri.parse(appGetUrl), webOnlyWindowName: '_self');
 
   @override
   Widget build(BuildContext context) {
@@ -47,6 +75,10 @@ class StartScreen extends StatelessWidget {
                             Appear(delay: const Duration(milliseconds: 500), child: _headline(48)),
                             const SizedBox(height: 56),
                             Appear(delay: const Duration(milliseconds: 800), child: _actions()),
+                            if (_installQr) ...[
+                              const SizedBox(height: 40),
+                              Appear(delay: const Duration(milliseconds: 1000), child: _installCard()),
+                            ],
                           ],
                         ),
                       ),
@@ -154,6 +186,23 @@ class StartScreen extends StatelessWidget {
             child: Text(t('로그인')),
           ),
         ),
+        if (_installButton) ...[
+          const SizedBox(height: 12),
+          HoverLift(
+            child: TextButton.icon(
+              onPressed: _openStore,
+              icon: const Icon(Icons.download_rounded, size: 20),
+              label: Text(t('앱 설치하기')),
+              style: TextButton.styleFrom(
+                foregroundColor: SgColors.ink,
+                backgroundColor: SgColors.raised,
+                minimumSize: const Size.fromHeight(50),
+                shape: pill,
+                textStyle: SgText.label(size: 16, weight: FontWeight.w700),
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -177,4 +226,25 @@ class StartScreen extends StatelessWidget {
       ],
     );
   }
+
+  /// For the web on a computer: scan to install on the phone.
+  Widget _installCard() => Row(
+    children: [
+      const AppQr(size: 104),
+      const SizedBox(width: SgSpace.lg),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(t('휴대폰으로 앱 설치'), style: SgText.label(size: 15)),
+            const SizedBox(height: 6),
+            Text(
+              t('카메라로 스캔하면 App Store나 Google Play로 바로 열려요.'),
+              style: TextStyle(fontSize: 13, height: 1.5, color: SgColors.muted),
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
 }

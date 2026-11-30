@@ -124,6 +124,23 @@ ${startButtons(lang, o.site, o.code, o.stores)}${footer(lang, o.site)}`,
   });
 }
 
+/**
+ * Behind the start screen's QR code and app button (/get), for a visitor the
+ * store redirect could not place: a computer, or a phone whose store is not
+ * listed yet. Every store that is live, and the web app.
+ */
+export function getAppPage(o: { lang: PageLang; site: string; stores: StoreLinks }) {
+  const t = T[o.lang];
+  return page({
+    lang: o.lang,
+    title: o.lang === 'ko' ? '생각 앱 받기' : 'Get the Saenggak app',
+    description: t.sub,
+    url: `${o.site}/get`,
+    body: `<a class="brand" href="${esc(o.site)}">생각</a><p class="lead">${t.lead}</p><p class="meta">${t.sub}</p>
+${startButtons(o.lang, o.site, null, o.stores)}${footer(o.lang, o.site)}`,
+  });
+}
+
 export function missingPage(o: { lang: PageLang; site: string; stores: StoreLinks }) {
   const t = T[o.lang];
   return page({

@@ -408,7 +408,7 @@ export class SaenggakStack extends Stack {
     ];
     for (const [path, method, integration] of routes) http.addRoutes({ path, methods: [method], integration });
     // Public pages need no sign-in; the origin header still keeps them behind CloudFront.
-    for (const path of ['/public/i/{code}', '/public/p/{id}', '/public/sitemap-posts.xml']) {
+    for (const path of ['/public/i/{code}', '/public/p/{id}', '/public/get', '/public/sitemap-posts.xml']) {
       http.addRoutes({ path, methods: [M.GET], integration: publicIntegration, authorizer: new HttpNoneAuthorizer() });
     }
 
@@ -530,7 +530,8 @@ export class SaenggakStack extends Stack {
       },
     );
     const apiUrl = `https://${webHost}/api`;
-    // Invite links (/i/CODE), shareable posts (/p/ID) and their sitemap are
+    // Invite links (/i/CODE), shareable posts (/p/ID), the app link behind
+    // the start screen's QR code (/get) and the posts' sitemap are
     // pages at the site's own addresses, made by the public function. The
     // pages say how long they may be kept: invite pages not at all (each
     // visit is a click), post pages a minute.
@@ -546,7 +547,7 @@ export class SaenggakStack extends Stack {
       enableAcceptEncodingGzip: true,
       enableAcceptEncodingBrotli: true,
     });
-    for (const pattern of ['/i/*', '/p/*', '/sitemap-posts.xml']) {
+    for (const pattern of ['/i/*', '/p/*', '/get', '/sitemap-posts.xml']) {
       cdn.addBehavior(pattern, apiOrigin, {
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
         cachePolicy: publicCache,
@@ -556,9 +557,9 @@ export class SaenggakStack extends Stack {
       });
     }
     for (const f of [growth, publicPages, promoAgent, admin]) f.addEnvironment('SITE_URL', `https://${webHost}`);
-    // Store pages for the invite page's buttons, from GitHub variables once the apps are live.
+    // Store pages for the invite page's buttons and /get; GitHub variables override them.
     for (const [name, value] of [
-      ['IOS_APP_URL', process.env.IOS_APP_URL],
+      ['IOS_APP_URL', process.env.IOS_APP_URL || 'https://apps.apple.com/app/id6839521849'],
       ['ANDROID_APP_URL', process.env.ANDROID_APP_URL || 'https://play.google.com/store/apps/details?id=app.saenggak'],
     ] as const) {
       if (value) publicPages.addEnvironment(name, value);

@@ -1,6 +1,6 @@
 import type { APIGatewayProxyEventV2, APIGatewayProxyResultV2 } from 'aws-lambda';
 import { isCode, platformOf } from '../growth/codes.js';
-import { invitePage, langFrom, missingPage, postPage, sitemap, type StoreLinks } from '../growth/pages.js';
+import { getAppPage, invitePage, langFrom, missingPage, postPage, sitemap, type StoreLinks } from '../growth/pages.js';
 import type { GrowthRepository } from '../services/growthPorts.js';
 import { AuroraGrowthRepository } from '../services/growthRepository.js';
 import { isUuid } from './http.js';
@@ -21,10 +21,11 @@ const html = (statusCode: number, body: string, maxAge: number): APIGatewayProxy
 
 /**
  * Pages for people who are not signed in, at the site's own addresses
- * (CloudFront sends /i/*, /p/* and /sitemap-posts.xml here under /public):
+ * (CloudFront sends /i/*, /p/*, /get and /sitemap-posts.xml here under /public):
  *   GET /public/i/{code}             what Saenggak is, with the code kept for sign-up
  *   GET /public/p/{id}               one shareable post
  *   GET /public/sitemap-posts.xml    every shareable post, for search engines
+ *   GET /public/get                  the app: straight to the phone's store, else a page of the ways in
  */
 export const publicHandler = (deps: Deps) => async (event: APIGatewayProxyEventV2): Promise<APIGatewayProxyResultV2> => {
   const secret = process.env.ORIGIN_SECRET;
@@ -47,6 +48,15 @@ export const publicHandler = (deps: Deps) => async (event: APIGatewayProxyEventV
         // A minute at the edge: a writer who withdraws consent is off the page soon after.
         if (!post) return html(404, missingPage({ lang, site: deps.site, stores: deps.stores }), 60);
         return html(200, postPage({ site: deps.site, post, code: 'web-post', stores: deps.stores }), 60);
+      }
+
+      case 'GET /public/get': {
+        // The start screen's QR code and app button. Not cached: the answer
+        // depends on the phone, which the edge cache does not key on.
+        const platform = platformOf(event.headers?.['user-agent']);
+        const store = platform === 'web' ? undefined : deps.stores[platform];
+        if (store) return { statusCode: 302, headers: { location: store, 'cache-control': 'no-store' } };
+        return html(200, getAppPage({ lang, site: deps.site, stores: deps.stores }), 0);
       }
 
       case 'GET /public/sitemap-posts.xml':
