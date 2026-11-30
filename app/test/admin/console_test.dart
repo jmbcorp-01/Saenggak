@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saenggak/admin/admin_app.dart';
+import 'package:saenggak/api/cognito_auth.dart';
+import 'package:saenggak/api/config.dart';
 import 'package:saenggak/api/demo_backend.dart';
 import 'package:saenggak/models/admin.dart';
 import 'package:saenggak/models/profile.dart';
@@ -117,5 +119,17 @@ void main() {
     await openConsole(tester, backend);
     expect(find.text('관리자 계정이 아니에요.'), findsOneWidget);
     expect(find.byKey(const Key('nav-home')), findsNothing);
+  });
+
+  testWidgets('shows the sign-in form in a wide PC window', (tester) async {
+    tester.view.physicalSize = const Size(1760, 980);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final auth = CognitoAuth(const ApiConfig(apiUrl: 'https://example.test/api', region: 'us-east-1', clientId: 'c'));
+    await tester.pumpWidget(AdminApp(backend: DemoBackend(), auth: auth));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const Key('email')), findsOneWidget);
+    expect(tester.getSize(find.byKey(const Key('email'))).width, greaterThan(300));
   });
 }
