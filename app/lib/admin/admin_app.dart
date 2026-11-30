@@ -131,7 +131,21 @@ class _Narrow extends StatelessWidget {
   Widget build(BuildContext context) => ColoredBox(
     color: SgColors.band,
     child: Center(
-      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480), child: child),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480),
+        // The sign-in form sizes its margins from the screen width. Give it
+        // this box's width instead, or a wide window leaves it no room and
+        // the form draws nothing.
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final media = MediaQuery.of(context);
+            return MediaQuery(
+              data: media.copyWith(size: Size(box.maxWidth, media.size.height)),
+              child: child,
+            );
+          },
+        ),
+      ),
     ),
   );
 }
