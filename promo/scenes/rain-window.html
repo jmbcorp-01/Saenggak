@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>생각 · 비 오는 퇴근길</title>
+<style>html,body{margin:0;background:#111;height:100%}canvas{display:block;height:100vh;margin:0 auto}</style>
+</head>
+<body>
+<canvas></canvas>
+<script type="module">
+// A bus window on a rainy evening: city lights blur behind the glass, drops
+// gather and run down, and the day's thought appears as if written with a
+// finger on the fogged glass.
+import { H, TIMING, W, endCard, grain, rng, scene, sketch, span, story, vignette } from './lib.js';
+
+const lights = (() => {
+  const r = rng(17);
+  const warm = ['255,196,120', '255,160,110', '255,226,170', '170,200,255', '255,120,120'];
+  return Array.from({ length: 70 }, () => ({
+    x: r() * W, y: 700 + r() * 900, rad: 30 + r() * 90, c: warm[Math.floor(r() * warm.length)], a: 0.15 + r() * 0.35, p: r() * 6.28, v: 20 + r() * 50,
+  }));
+})();
+const drops = (() => {
+  const r = rng(23);
+  return Array.from({ length: 140 }, () => ({ x: r() * W, y: r() * H, s: 3 + r() * 9 }));
+})();
+const runs = (() => {
+  const r = rng(29);
+  return Array.from({ length: 18 }, () => ({ x: 40 + r() * (W - 80), start: r() * 14, speed: 160 + r() * 260, len: 60 + r() * 140 }));
+})();
+
+scene(TIMING.length, (ctx, t, data) => {
+  // Evening outside: deep blue, a little lighter near the street.
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#141a2e');
+  sky.addColorStop(0.6, '#24304d');
+  sky.addColorStop(1, '#2f2a3d');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, H);
+
+  // City lights out of focus, drifting past as the bus moves.
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const l of lights) {
+    const x = ((l.x - t * l.v) % (W + 200) + W + 200) % (W + 200) - 100;
+    const a = l.a * (0.75 + 0.25 * Math.sin(t * 1.3 + l.p));
+    const g = ctx.createRadialGradient(x, l.y, 0, x, l.y, l.rad);
+    g.addColorStop(0, `rgba(${l.c},${a})`);
+    g.addColorStop(0.7, `rgba(${l.c},${a * 0.35})`);
+    g.addColorStop(1, `rgba(${l.c},0)`);
+    ctx.fillStyle = g;
+    ctx.fillRect(x - l.rad, l.y - l.rad, l.rad * 2, l.rad * 2);
+  }
+  ctx.restore();
+
+  // Fog on the glass, thicker at the top where the words go.
+  const fog = ctx.createLinearGradient(0, 0, 0, H);
+  fog.addColorStop(0, 'rgba(200,210,230,0.30)');
+  fog.addColorStop(0.5, 'rgba(200,210,230,0.16)');
+  fog.addColorStop(1, 'rgba(200,210,230,0.06)');
+  ctx.fillStyle = fog;
+  ctx.fillRect(0, 0, W, H);
+
+  // Still drops.
+  for (const d of drops) {
+    ctx.fillStyle = 'rgba(220,230,255,0.22)';
+    ctx.beginPath();
+    ctx.ellipse(d.x, d.y, d.s * 0.8, d.s, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.beginPath();
+    ctx.arc(d.x - d.s * 0.25, d.y - d.s * 0.35, d.s * 0.25, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Drops running down, leaving a clear trail.
+  ctx.lineCap = 'round';
+  for (const r of runs) {
+    const y = ((t - r.start) * r.speed) % (H + 300);
+    if (t < r.start) continue;
+    const wig = (k) => Math.sin(k / 50 + r.x) * 6;
+    ctx.strokeStyle = 'rgba(210,225,255,0.18)';
+    ctx.lineWidth = 5;
+    sketch(ctx, Array.from({ length: 8 }, (_, k) => [r.x + wig(y - k * r.len / 4), y - k * r.len / 4]), t, { wobble: 1.5, seed: Math.round(r.x) });
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(235,242,255,0.55)';
+    ctx.beginPath();
+    ctx.arc(r.x + wig(y), y, 7, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // The bus window's frame and rubber seal.
+  ctx.fillStyle = '#0d0f17';
+  ctx.fillRect(0, 0, W, 80);
+  ctx.fillRect(0, 1560, W, H - 1560);
+  ctx.strokeStyle = '#1f2433';
+  ctx.lineWidth = 22;
+  sketch(ctx, [[30, 90], [W - 30, 90], [W - 30, 1550], [30, 1550]], t, { wobble: 4, seed: 3, close: true });
+  ctx.stroke();
+  // The handrail.
+  ctx.strokeStyle = '#8c8f99';
+  ctx.lineWidth = 16;
+  sketch(ctx, [[0, 1640], [W, 1630]], t, { wobble: 3, seed: 4 });
+  ctx.stroke();
+
+  // Written with a finger on the fog.
+  story(ctx, t, data, { color: 'rgba(250,250,255,0.92)', glow: 'rgba(160,190,255,0.7)', top: 420, size: 58, label: '#c9d3ea' });
+
+  vignette(ctx, 0.5);
+  endCard(ctx, t, span(t, TIMING.endAt, TIMING.endAt + 1.3), data);
+  grain(ctx, t, 0.07);
+});
+</script>
+</body>
+</html>

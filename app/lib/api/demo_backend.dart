@@ -5,10 +5,12 @@ import '../core/weighted_length.dart';
 import '../core/typing_session.dart';
 import '../models/admin.dart';
 import '../models/growth.dart';
+import '../models/outreach.dart';
 import '../models/post.dart';
 import '../models/profile.dart';
 import '../models/publish_outcome.dart';
 import '../models/social.dart';
+import '../models/video.dart';
 import 'backend.dart';
 
 /// Sample data kept in memory. Used when no server is configured and in tests.
@@ -731,6 +733,341 @@ class DemoBackend implements Backend {
     _log(approve ? 'question_approved' : 'question_draft', day);
     return _questions[day] = AdminQuestion(day: day, textKo: textKo, textEn: textEn, approved: approve);
   }
+
+  // ---- Outreach ----
+
+  /// People with a profile, for the goals page; tests may change it.
+  int demoUsers = 42;
+  final List<Persona> _personas = [
+    const Persona(
+      id: 'ps-1',
+      name: '20대 필사러',
+      ageBand: '20대',
+      gender: 'female',
+      interests: ['필사', '독서', '문구'],
+      description: '좋아하는 문장을 노트에 옮겨 적고, 인스타그램에 사진을 올리는 사람들',
+      why: '손으로 쓰는 감각을 좋아하고, 짧은 글을 매일 남기는 습관이 있어요.',
+      keywords: ['필사', '오늘의문장', '필사스타그램'],
+      status: 'active',
+      places: 2,
+      clicks: 14,
+      signups: 3,
+      active7: 2,
+    ),
+  ];
+  final Map<String, List<OutreachPlace>> _places = {
+    'ps-1': [
+      const OutreachPlace(
+        id: 'pl-1',
+        personaId: 'ps-1',
+        kind: 'hashtag',
+        name: '필사스타그램',
+        url: 'https://www.instagram.com/explore/tags/필사스타그램/',
+        source: 'claude',
+        note: '필사 노트 사진에 문장을 함께 올리는 해시태그예요.',
+      ),
+      const OutreachPlace(
+        id: 'pl-2',
+        personaId: 'ps-1',
+        kind: 'youtube',
+        name: '밤의 필사',
+        url: 'https://www.youtube.com/@example',
+        audience: '구독자 3.2만명',
+        source: 'youtube',
+        verified: true,
+        status: 'drafted',
+        draft: '[제휴 제안] 안녕하세요, 생각 팀입니다.',
+        linkCode: 'o-demo01',
+        clicks: 14,
+        signups: 3,
+      ),
+    ],
+  };
+
+  @override
+  Future<GoalProgress> adminGoals() async => GoalProgress(
+    users: demoUsers,
+    active7: (demoUsers * 0.4).round(),
+    signups14: 21,
+    reached: [demoUsers >= 10 ? _clock().subtract(const Duration(days: 9)) : null, null, null, null],
+  );
+
+  @override
+  Future<List<Persona>> personas({String? status}) async => [
+    for (final p in _personas)
+      if (status == 'all' || (status == null ? p.status != 'archived' : p.status == status))
+        p.copyWith(places: _places[p.id]?.length ?? 0),
+  ];
+
+  @override
+  Future<int> suggestPersonas({int count = 4}) async {
+    const ideas = [
+      ('30대 퇴근길 기록러', '30대', 'any', '하루를 마치며 짧게 정리하는 직장인'),
+      ('대학생 글쓰기 동아리', '20대 초반', 'any', '글쓰기 수업과 동아리에서 짧은 글을 쓰는 학생'),
+      ('40대 마음 일기', '40대', 'female', '육아와 일 사이에 자기 마음을 적고 싶은 사람'),
+      ('감성 글귀 팔로워', '10대 후반~20대', 'any', '글귀 계정을 팔로우하며 공감하는 사람'),
+    ];
+    var added = 0;
+    for (final (name, age, gender, description) in ideas.take(count)) {
+      if (_personas.any((p) => p.name == name)) continue;
+      _personas.add(
+        Persona(
+          id: 'ps-${_personas.length + 1}',
+          name: name,
+          ageBand: age,
+          gender: gender,
+          description: description,
+          why: '하루 한 줄을 직접 쓰는 앱이 맞는 사람들이에요.',
+          keywords: [name.split(' ').first],
+        ),
+      );
+      added++;
+    }
+    return added;
+  }
+
+  @override
+  Future<String> savePersona(Map<String, dynamic> form, {String? id}) async {
+    final next = Persona(
+      id: id ?? 'ps-${_personas.length + 1}',
+      name: form['name'] as String,
+      ageBand: form['ageBand'] as String? ?? '',
+      gender: form['gender'] as String? ?? 'any',
+      interests: (form['interests'] as List? ?? const []).cast<String>(),
+      description: form['description'] as String? ?? '',
+      why: form['why'] as String? ?? '',
+      keywords: (form['keywords'] as List? ?? const []).cast<String>(),
+      status: id == null ? 'active' : _personas.firstWhere((p) => p.id == id).status,
+    );
+    final at = _personas.indexWhere((p) => p.id == id);
+    if (at < 0) {
+      _personas.add(next);
+    } else {
+      _personas[at] = next;
+    }
+    return next.id;
+  }
+
+  @override
+  Future<void> setPersonaStatus(String id, String status) async {
+    final at = _personas.indexWhere((p) => p.id == id);
+    if (at < 0) throw const ApiException(404, 'not_found');
+    _personas[at] = _personas[at].copyWith(status: status);
+    _log('persona_$status', id);
+  }
+
+  @override
+  Future<PersonaPlaces> personaPlaces(String personaId) async {
+    final p = _personas.firstWhere((p) => p.id == personaId, orElse: () => throw const ApiException(404, 'not_found'));
+    final places = _places[personaId] ?? const [];
+    return PersonaPlaces(p.copyWith(places: places.length), List.of(places), const []);
+  }
+
+  @override
+  Future<FindReport> findPlaces(String personaId) async {
+    final p = _personas.firstWhere((p) => p.id == personaId);
+    final list = _places.putIfAbsent(personaId, () => []);
+    var added = 0;
+    for (final k in p.keywords.isEmpty ? [p.name] : p.keywords) {
+      if (list.any((x) => x.kind == 'hashtag' && x.name == k)) continue;
+      list.add(
+        OutreachPlace(
+          id: 'pl-n${_next++}',
+          personaId: personaId,
+          kind: 'hashtag',
+          name: k,
+          url: 'https://www.instagram.com/explore/tags/$k/',
+          source: 'claude',
+        ),
+      );
+      added++;
+    }
+    return FindReport(added: added, found: {'claude': added});
+  }
+
+  @override
+  Future<void> addPlace(
+    String personaId, {
+    required String kind,
+    required String name,
+    String url = '',
+    String audience = '',
+    String note = '',
+  }) async {
+    final list = _places.putIfAbsent(personaId, () => []);
+    if (list.any((x) => x.kind == kind && x.name == name)) throw const ApiException(409, 'taken');
+    list.add(
+      OutreachPlace(
+        id: 'pl-n${_next++}',
+        personaId: personaId,
+        kind: kind,
+        name: name,
+        url: url,
+        audience: audience,
+        note: note,
+        verified: true,
+      ),
+    );
+  }
+
+  @override
+  Future<void> updatePlace(String placeId, {String? status, String? draft}) async {
+    for (final list in _places.values) {
+      final at = list.indexWhere((x) => x.id == placeId);
+      if (at >= 0) {
+        list[at] = list[at].copyWith(status: status, draft: draft);
+        if (status != null) _log('place_$status', placeId);
+        return;
+      }
+    }
+    throw const ApiException(404, 'not_found');
+  }
+
+  @override
+  Future<({String draft, String link})> draftOutreach(String placeId) async {
+    for (final list in _places.values) {
+      final at = list.indexWhere((x) => x.id == placeId);
+      if (at < 0) continue;
+      final place = list[at];
+      final code = place.linkCode ?? 'o-demo${_next++}';
+      final link = 'https://saenggak.app/i/$code';
+      final draft = '안녕하세요, 하루 한 줄을 직접 손으로 쓰는 앱 "생각"을 만든 팀이에요. ${place.name}에서 좋은 문장을 나누시는 걸 보고 연락드려요.\n\n$link';
+      list[at] = place.copyWith(draft: draft, linkCode: code, status: place.status == 'new' ? 'drafted' : null);
+      return (draft: draft, link: link);
+    }
+    throw const ApiException(404, 'not_found');
+  }
+
+  // ---- Promo videos ----
+
+  late final Map<String, PromoVideo> _videos = {for (final v in _sampleVideos(_clock())) v.id: v};
+  VideoAutoSettings _videoSettings = const VideoAutoSettings();
+
+  static const _videoTabs = {
+    'review': ['rendered'],
+    'scheduled': ['approved', 'failed'],
+    'done': ['posted', 'skipped', 'expired'],
+  };
+
+  PromoVideo _videoWith(PromoVideo v, {required String status, String? caption, DateTime? at, bool clearAt = false}) =>
+      PromoVideo(
+        id: v.id,
+        day: v.day,
+        template: v.template,
+        status: status,
+        lines: v.lines,
+        question: v.question,
+        caption: caption ?? v.caption,
+        linkCode: v.linkCode,
+        personaName: v.personaName,
+        videoUrl: v.videoUrl,
+        posterUrl: v.posterUrl,
+        score: v.score,
+        blockers: v.blockers,
+        parts: v.parts,
+        notes: v.notes,
+        durationS: v.durationS,
+        scheduledFor: clearAt ? null : (at ?? v.scheduledFor),
+        posted: v.posted,
+        clicks: v.clicks,
+        signups: v.signups,
+      );
+
+  @override
+  Future<VideoPage> promoVideos(String tab) async {
+    final statuses = _videoTabs[tab] ?? const ['rendered'];
+    final items = _videos.values.where((v) => statuses.contains(v.status)).toList()
+      ..sort((a, b) => (b.score ?? -1).compareTo(a.score ?? -1));
+    return VideoPage(items, const [], _videoSettings);
+  }
+
+  @override
+  Future<void> decideVideo(String id, {required bool approve, String? caption, DateTime? at}) async {
+    final v = _videos[id];
+    if (v == null || !const ['rendered', 'approved', 'failed'].contains(v.status)) {
+      throw const ApiException(404, 'not_found');
+    }
+    _videos[id] = _videoWith(
+      v,
+      status: approve ? 'approved' : 'skipped',
+      caption: caption,
+      at: approve ? (at ?? _clock().add(const Duration(hours: 6))) : null,
+      clearAt: !approve,
+    );
+    _log(approve ? 'video_approve' : 'video_skip', id);
+  }
+
+  @override
+  Future<void> markVideo(String id, String status) async {
+    final v = _videos[id];
+    if (v == null) throw const ApiException(404, 'not_found');
+    _videos[id] = _videoWith(v, status: status, clearAt: status == 'rendered');
+    _log('video_$status', id);
+  }
+
+  @override
+  Future<VideoAutoSettings> saveVideoSettings(VideoAutoSettings settings) async {
+    _videoSettings = settings.copyWith(
+      threshold: settings.threshold.clamp(50, 100),
+      perDay: settings.perDay.clamp(1, 5),
+      channels: videoChannels.where(settings.channels.contains).toList(),
+    );
+    _log(settings.enabled ? 'video_auto_on' : 'video_auto_off', _me.id);
+    return _videoSettings;
+  }
+}
+
+List<PromoVideo> _sampleVideos(DateTime now) {
+  final day = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+  return [
+    PromoVideo(
+      id: 'vid-1',
+      day: day,
+      template: 'rain-window',
+      status: 'rendered',
+      lines: const ['퇴근길 버스 창가에', '빗방울을 세다가', '오늘도 잘 버텼다고'],
+      question: '오늘 나에게 해준 말은?',
+      caption: '오늘 하루, 스스로에게 해 준 말이 있나요? 생각에 직접 손으로 남겨 보세요. #생각 #하루한줄 #오늘의질문',
+      linkCode: 'v-demo01',
+      personaName: '퇴근길 직장인',
+      score: 91,
+      parts: const {'hook': 9, 'warmth': 9, 'clarity': 9, 'brand': 8, 'safety': 10},
+      notes: '첫 장면이 차분해서 멈추게 돼요. 마지막 줄이 조금 더 짧으면 좋겠어요.',
+      durationS: 18,
+    ),
+    PromoVideo(
+      id: 'vid-2',
+      day: day,
+      template: 'paper-boats',
+      status: 'rendered',
+      lines: const ['걱정 하나를 접어', '종이배로 띄웠다'],
+      question: '오늘 흘려보낸 걱정은?',
+      caption: '오늘 흘려보내고 싶은 걱정을 한 줄로. #생각 #하루한줄',
+      linkCode: 'v-demo02',
+      score: 74,
+      blockers: const ['readability'],
+      parts: const {'hook': 7, 'warmth': 8, 'clarity': 4, 'brand': 8, 'safety': 10},
+      notes: '물결 위 글자가 배경과 겹쳐 읽기 어려워요.',
+      durationS: 18,
+    ),
+    PromoVideo(
+      id: 'vid-0',
+      day: day,
+      template: 'night-lights',
+      status: 'posted',
+      lines: const ['불 켜진 창마다', '누군가의 생각이'],
+      question: '오늘 마음에 남은 한 장면은?',
+      caption: '같은 밤, 같은 질문. #생각 #오늘의질문',
+      linkCode: 'v-demo00',
+      score: 88,
+      parts: const {'hook': 8, 'warmth': 9, 'clarity': 9, 'brand': 9, 'safety': 10},
+      durationS: 18,
+      scheduledFor: now.subtract(const Duration(hours: 20)),
+      posted: const {'youtube': 'demo', 'instagram': 'demo'},
+      clicks: 38,
+      signups: 4,
+    ),
+  ];
 }
 
 /// Three-word windows within each sentence, for the demo only. The server

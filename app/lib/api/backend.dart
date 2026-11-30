@@ -3,10 +3,12 @@ import 'dart:typed_data';
 import '../core/typing_session.dart';
 import '../models/admin.dart';
 import '../models/growth.dart';
+import '../models/outreach.dart';
 import '../models/post.dart';
 import '../models/profile.dart';
 import '../models/publish_outcome.dart';
 import '../models/social.dart';
+import '../models/video.dart';
 
 /// Everything the app asks of the server. [HttpBackend] talks to the AWS API;
 /// [DemoBackend] keeps sample data in memory for development and tests.
@@ -172,6 +174,45 @@ abstract class Backend {
     required String textEn,
     required bool approve,
   });
+
+  /// Outreach: user-count goals, personas and the places they gather.
+  Future<GoalProgress> adminGoals();
+
+  /// [status] is null for active and suggested, or archived, or all.
+  Future<List<Persona>> personas({String? status});
+
+  /// Claude suggests [count] personas, kept as suggestions; returns how many.
+  Future<int> suggestPersonas({int count = 4});
+
+  /// Adds a persona as active, or with [id] saves its form. Returns its id.
+  Future<String> savePersona(Map<String, dynamic> form, {String? id});
+  Future<void> setPersonaStatus(String id, String status);
+  Future<PersonaPlaces> personaPlaces(String personaId);
+  Future<FindReport> findPlaces(String personaId);
+
+  /// Throws [ApiException] `taken` when the place is already listed.
+  Future<void> addPlace(
+    String personaId, {
+    required String kind,
+    required String name,
+    String url = '',
+    String audience = '',
+    String note = '',
+  });
+  Future<void> updatePlace(String placeId, {String? status, String? draft});
+
+  /// Claude drafts the message for one place, with its own invite link.
+  Future<({String draft, String link})> draftOutreach(String placeId);
+
+  /// Promo videos: [tab] is review, scheduled or done.
+  Future<VideoPage> promoVideos(String tab);
+
+  /// Approves for [at], or for tonight at 9 in Korea; or skips.
+  Future<void> decideVideo(String id, {required bool approve, String? caption, DateTime? at});
+
+  /// [status] is posted (put up by hand) or rendered (back to review).
+  Future<void> markVideo(String id, String status);
+  Future<VideoAutoSettings> saveVideoSettings(VideoAutoSettings settings);
 }
 
 class FeedPage {

@@ -13,14 +13,25 @@ export interface SocialTokens {
   threadsToken?: string;
   instagramUserId?: string;
   instagramToken?: string;
+  /** For finding outreach places: a YouTube Data API key, and Naver search API keys. */
+  youtubeApiKey?: string;
+  naverClientId?: string;
+  naverClientSecret?: string;
+  /** For posting promo videos: a YouTube OAuth client and its refresh token, and a TikTok app's. */
+  youtubeClientId?: string;
+  youtubeClientSecret?: string;
+  youtubeRefreshToken?: string;
+  tiktokClientKey?: string;
+  tiktokClientSecret?: string;
+  tiktokRefreshToken?: string;
 }
 
 export const THREADS_API = 'https://graph.threads.net/v1.0';
 export const INSTAGRAM_API = 'https://graph.instagram.com/v23.0';
 
-type Fetch = typeof fetch;
+export type Fetch = typeof fetch;
 
-async function call(fetchFn: Fetch, url: string, params: Record<string, string>, method: 'GET' | 'POST' = 'POST') {
+export async function call(fetchFn: Fetch, url: string, params: Record<string, string>, method: 'GET' | 'POST' = 'POST') {
   const body = new URLSearchParams(params);
   const res = await fetchFn(method === 'GET' ? `${url}?${body}` : url, {
     method,
@@ -35,7 +46,7 @@ async function call(fetchFn: Fetch, url: string, params: Record<string, string>,
   return json;
 }
 
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+export const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export class ThreadsPublisher implements Publisher {
   channel = 'threads';

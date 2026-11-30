@@ -8,11 +8,27 @@ import '../models/admin.dart';
 import '../screens/admin_growth.dart';
 import '../theme/tokens.dart';
 import 'common.dart';
+import 'outreach.dart';
 import 'pages.dart';
 import 'user_detail.dart';
+import 'videos.dart';
 
 /// The pages of the console, in sidebar order.
-enum AdminPage { home, review, reports, posts, users, dashboard, promo, questions, links, audit }
+enum AdminPage {
+  home,
+  review,
+  reports,
+  posts,
+  users,
+  goals,
+  targets,
+  dashboard,
+  promo,
+  videos,
+  questions,
+  links,
+  audit,
+}
 
 /// What every page of the console can reach: the server, the counts on the
 /// sidebar, and the panel for one person.
@@ -112,7 +128,18 @@ class AdminConsoleState extends State<AdminConsole> {
     ('', [AdminPage.home]),
     ('콘텐츠', [AdminPage.review, AdminPage.reports, AdminPage.posts]),
     ('회원', [AdminPage.users]),
-    ('성장', [AdminPage.dashboard, AdminPage.promo, AdminPage.questions, AdminPage.links]),
+    (
+      '성장',
+      [
+        AdminPage.goals,
+        AdminPage.targets,
+        AdminPage.dashboard,
+        AdminPage.promo,
+        AdminPage.videos,
+        AdminPage.questions,
+        AdminPage.links,
+      ],
+    ),
     ('기록', [AdminPage.audit]),
   ];
 
@@ -122,8 +149,11 @@ class AdminConsoleState extends State<AdminConsole> {
     AdminPage.reports => (t('신고 목록'), Icons.flag_outlined),
     AdminPage.posts => (t('전체 글'), Icons.article_outlined),
     AdminPage.users => (t('회원'), Icons.people_outline),
+    AdminPage.goals => (t('성장 목표'), Icons.flag_outlined),
+    AdminPage.targets => (t('홍보 대상'), Icons.travel_explore),
     AdminPage.dashboard => (t('대시보드'), Icons.insights_outlined),
     AdminPage.promo => (t('홍보'), Icons.campaign_outlined),
+    AdminPage.videos => (t('홍보 영상'), Icons.movie_outlined),
     AdminPage.questions => (t('오늘의 질문'), Icons.help_outline),
     AdminPage.links => (t('유입 링크'), Icons.link),
     AdminPage.audit => (t('운영 기록'), Icons.history),
@@ -141,8 +171,11 @@ class AdminConsoleState extends State<AdminConsole> {
     AdminPage.reports => const ReportsPage(),
     AdminPage.posts => const PostsPage(),
     AdminPage.users => const UsersPage(),
+    AdminPage.goals => const GoalsPage(),
+    AdminPage.targets => const TargetsPage(),
     AdminPage.dashboard => _Wrapped(t('대시보드'), AdminDashboardTab(backend: backend)),
     AdminPage.promo => _Wrapped(t('홍보'), AdminPromoTab(backend: backend)),
+    AdminPage.videos => const VideosPage(),
     AdminPage.questions => _Wrapped(t('오늘의 질문'), AdminQuestionsTab(backend: backend)),
     AdminPage.links => _Wrapped(t('유입 링크'), AdminLinksTab(backend: backend)),
     AdminPage.audit => _Wrapped(t('운영 기록'), AdminAuditTab(backend: backend)),

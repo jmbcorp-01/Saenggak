@@ -36,6 +36,17 @@ String auditActionName(String a) => switch (a) {
   'link_code' => t('유입 링크 만듦'),
   'question_approved' => t('질문 승인'),
   'question_draft' => t('질문 초안 저장'),
+  'persona_add' => t('홍보 대상 묶음 추가'),
+  'persona_active' => t('홍보 대상 묶음 사용'),
+  'persona_suggested' => t('홍보 대상 묶음 편집'),
+  'persona_archived' => t('홍보 대상 묶음 보관'),
+  _ when a.startsWith('place_') => t('홍보 장소 상태 바꿈'),
+  'video_approve' => t('홍보 영상 승인'),
+  'video_skip' => t('홍보 영상 건너뜀'),
+  'video_posted' => t('홍보 영상 직접 올림'),
+  'video_rendered' => t('홍보 영상 검토로 되돌림'),
+  'video_auto_on' => t('영상 자동 게시 켬'),
+  'video_auto_off' => t('영상 자동 게시 설정'),
   _ => a,
 };
 

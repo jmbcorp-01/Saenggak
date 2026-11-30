@@ -12,6 +12,8 @@ writer's words unless the writer turned on sharing (Settings > 공유와 초대 
 | Every day 07:00 | `pick` | Takes down items whose writer turned sharing off or deleted the post, then picks up to 5 posts from the last 3 days (one per writer, well received, never reported, a writer at most once in 14 days) and drafts a caption for each with Claude. |
 | Every hour at :05 | `publish` | Posts approved items whose time has come (21:00 by default) to every connected account. A channel already posted is never posted again. |
 | Monday 06:00 | `questions` | Drafts daily questions for the next 14 days. None show until an admin approves them. |
+| Every day 04:30 | `videoBriefs`, `videoRendered` | GitHub Actions renders today's promo videos and the agent scores them (see *Promo videos*). |
+| Every hour at :05 | `publish` (videos) | Posts approved videos whose time has come to the chosen, connected video accounts. |
 | Sunday 05:00 | `tokens` | Refreshes the long-lived Instagram and Threads tokens before they expire. |
 
 ## The admin's daily routine (about 5 minutes)
@@ -89,7 +91,123 @@ way.
 - Public post pages (`/p/{id}`) exist only for posts whose writer allows
   sharing, and `/sitemap-posts.xml` lists them for search engines.
 
+## Growth goals and outreach targets
+
+Two admin console pages (/admin, under 성장) for reaching people by hand.
+
+- **성장 목표**: how many people are on Saenggak now, the next of the 10, 100,
+  1,000 and 10,000 goals, the pace over the last two weeks with the days left
+  at that pace, when each goal was reached, and a short list of what to do
+  at the current stage.
+- **홍보 대상**: groups of people likely to write on Saenggak (an age band, a
+  gender or any, interests, who they are and why the app fits), and where
+  each group gathers.
+  1. **Claude에게 추천받기** suggests groups. They arrive as 추천 (검토 필요);
+     tap 사용 on the ones worth working on, or add one with 새 묶음.
+  2. **모이는 곳 찾기** looks for places: Claude suggests hashtags,
+     communities, cafes and media (marked 직접 확인 필요, since they are
+     guesses), and each search API with a key finds real ones with numbers
+     for the group's first three search words.
+  3. **홍보글 쓰기** drafts a message for one place, with the place's own
+     invite link (`/i/o-…`), so clicks and sign-ups add up per place and per
+     group. Edit it, copy it, send or post it yourself, then tap 보냈어요.
+
+Nothing on these pages is sent automatically. Messages to people go out by
+hand: Korean law (정보통신망법 제50조) forbids advertising messages without
+the recipient's consent, and cafes and communities have their own rules for
+promotion boards.
+
+### Search keys (optional)
+
+Without keys only Claude's suggestions appear. To find real channels and
+cafes, add these to the same *Instagram and Threads tokens* secret
+(`SocialTokens…`) in the Secrets Manager console, next to the Meta values:
+
+```json
+{
+  "youtubeApiKey": "…",
+  "naverClientId": "…",
+  "naverClientSecret": "…"
+}
+```
+
+- **YouTube**: in the Google Cloud console, enable **YouTube Data API v3**
+  and create an API key (restrict it to that API). The free quota is 10,000
+  units a day; one search for a group uses about 300.
+- **Naver**: at developers.naver.com, register an application with the
+  **검색** API and copy its Client ID and Client Secret. The free quota is
+  25,000 calls a day.
+
+No redeploy is needed; the page shows which searches are on.
+
+## Promo videos
+
+Every morning at 04:30 in Korea, GitHub Actions (`.github/workflows/promo-video.yml`)
+makes today's short vertical videos for Shorts, Reels and TikTok:
+
+1. The promo agent writes today's scripts (`videoBriefs`): 2 to 4 short lines,
+   the day's question and a caption, one scene per video in turn and one
+   active outreach group per video.
+2. The workflow renders each one from a hand-drawn scene in `promo/scenes`
+   (dawn window, rainy bus window, paper boats, night lights): 1080x1920,
+   18 seconds, its own short piece of music (a soft piano or music-box melody over a pad, written in code in `promo/music.mjs`, so there is nothing to license), ending on the app's name.
+3. The files go to `photos/promo/videos/<id>/` in the photos bucket and the
+   agent reviews them (`videoRendered`): Claude looks at three frames and the
+   words and scores hook, warmth, clarity, fit and safety.
+
+The score is out of 100: 20 for passing the renderer's checks (length, size,
+sound, file size, no words off screen) and 80 from the review. Safety below 7
+or clarity below 5 blocks a video whatever its score.
+
+On the console, **홍보 영상** shows today's videos with their score. Approve one
+for tonight at 9 (or a time you pick), skip it, or open the video, copy the
+caption and post it yourself, then press **직접 올렸어요**. Each video has its
+own link code, so clicks and sign-ups show per video and under *video* on
+**유입 링크**. Videos not decided within 3 days expire.
+
+To render by hand: **Actions → Promo videos → Run workflow** (choose how many).
+Locally: `cd promo && npm ci && node render.mjs --template rain-window --data my.json`.
+
+The render role (`saenggak-promo-render`) is created by the stack and trusts
+only this repository's main branch. It can call the promo agent, upload under
+`photos/promo/videos/` and read the stack's outputs; nothing else.
+
+### Auto-posting (off until you turn it on)
+
+In **홍보 영상 → 설정**, turn on *점수를 넘은 영상은 자동으로 올리기*, pick the
+passing score (default 85), how many a day (default 1) and where to post. The
+console asks once more before it turns on. From then on, a video that passes
+with no blockers is approved for 9 PM on its own; the hourly publish job posts
+it. Turning it off stops this at once; videos already approved stay scheduled
+and can be moved back to review.
+
+### Connecting the video accounts
+
+All keys go into the same *SocialTokens* secret. A channel without its keys
+is skipped; the console shows which are connected.
+
+- **Instagram Reels and Threads**: the same `instagramUserId`/`instagramToken`
+  and `threadsUserId`/`threadsToken` as above. Nothing more to add.
+- **YouTube Shorts**: in Google Cloud, enable **YouTube Data API v3**, create
+  an OAuth client (type *Web application*, redirect
+  `https://developers.google.com/oauthplayground`), then in the OAuth
+  Playground sign in as the channel's owner with the scope
+  `https://www.googleapis.com/auth/youtube.upload` (use your own client in its
+  settings) and exchange for a refresh token. Add
+  `youtubeClientId`, `youtubeClientSecret`, `youtubeRefreshToken`. Until
+  Google verifies the project, uploads may be kept private; publish the OAuth
+  consent screen and request verification for public uploads.
+- **TikTok**: create an app at developers.tiktok.com with **Content Posting
+  API** and the scope `video.upload`, sign in once as the account and keep the
+  refresh token. Add `tiktokClientKey`, `tiktokClientSecret`,
+  `tiktokRefreshToken`. Until TikTok audits the app, videos arrive in the
+  account's inbox as drafts; finish posting them in the TikTok app. The agent
+  saves the new refresh token TikTok hands back each time.
+
 ## Cost
 
 The agent adds a few Lambda runs a day, a handful of short Claude calls and
-one secret: about $5–10 a month in total at launch traffic.
+one secret: about $5–10 a month in total at launch traffic. Videos add two
+short review calls with images a day, about 10 minutes of GitHub Actions
+(free for public repositories, within the free minutes otherwise) and a few
+hundred MB of storage a month.
