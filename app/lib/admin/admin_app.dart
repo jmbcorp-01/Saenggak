@@ -28,6 +28,9 @@ class _AdminAppState extends State<AdminApp> {
   late _Phase _phase = widget.auth == null || widget.signedIn ? _Phase.checking : _Phase.signIn;
   String _handle = '';
 
+  /// Why the last sign-in did not reach the console, shown above the form.
+  String? _problem;
+
   @override
   void initState() {
     super.initState();
@@ -36,7 +39,10 @@ class _AdminAppState extends State<AdminApp> {
 
   /// Only people in the admins group get the console; the server checks again on every call.
   Future<void> _check() async {
-    setState(() => _phase = _Phase.checking);
+    setState(() {
+      _phase = _Phase.checking;
+      _problem = null;
+    });
     try {
       final me = await widget.backend.me();
       if (!mounted) return;
@@ -44,8 +50,16 @@ class _AdminAppState extends State<AdminApp> {
         _handle = me?.handle ?? '';
         _phase = me?.isAdmin == true ? _Phase.ready : _Phase.notAdmin;
       });
-    } catch (_) {
-      if (mounted) setState(() => _phase = _Phase.signIn);
+    } catch (e) {
+      // Back to the form, saying why, instead of a silent loop that looks
+      // like the sign-in itself did nothing.
+      if (!mounted) return;
+      setState(() {
+        _phase = widget.auth == null ? _Phase.notAdmin : _Phase.signIn;
+        _problem = e is ApiException
+            ? t('로그인은 됐지만 계정을 확인하지 못했어요. ({0})', ['${e.status} ${e.code}'])
+            : t('로그인은 됐지만 서버에 닿지 못했어요. 잠시 후 다시 해주세요.');
+      });
     }
   }
 
@@ -58,7 +72,22 @@ class _AdminAppState extends State<AdminApp> {
   Widget _home() => switch (_phase) {
     _Phase.checking => const Scaffold(body: Center(child: CircularProgressIndicator())),
     _Phase.signIn => _Narrow(
-      child: AuthScreen(auth: widget.auth!, signUp: false, onSignedIn: _check),
+      child: Column(
+        children: [
+          if (_problem != null)
+            Material(
+              key: const Key('admin-sign-in-problem'),
+              color: SgColors.raised,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                child: Text(_problem!, style: TextStyle(fontSize: 14, color: SgColors.ink)),
+              ),
+            ),
+          Expanded(
+            child: AuthScreen(auth: widget.auth!, signUp: false, onSignedIn: _check),
+          ),
+        ],
+      ),
     ),
     _Phase.notAdmin => Scaffold(
       body: Center(

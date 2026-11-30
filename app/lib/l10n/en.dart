@@ -478,6 +478,8 @@ const english = <String, String>{
   '관리자 계정이 아니에요.': "This account isn't an admin.",
   '관리자 그룹에 있는 계정으로 로그인해 주세요.': "Sign in with an account in the admins group.",
   '다른 계정으로 로그인': "Sign in with another account",
+  '로그인은 됐지만 계정을 확인하지 못했어요. ({0})': "Signed in, but your account couldn't be checked. ({0})",
+  '로그인은 됐지만 서버에 닿지 못했어요. 잠시 후 다시 해주세요.': "Signed in, but the server couldn't be reached. Try again in a moment.",
   '생각 관리자': "Saenggak admin",
   '{0}건 {1}': "{0} {1}",
   '{0}건 {1}, {2}건 실패': "{0} {1}, {2} failed",
