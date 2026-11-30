@@ -2,31 +2,24 @@
 //
 //   node render.mjs --template dawn-window --data data.json --out out/ [--id name]
 //
-// Writes <id>.mp4 (1080x1920, 30 fps, H.264 with a soft generated pad, so no
-// music licence is involved), <id>-poster.jpg, three sample frames for the
+// Writes <id>.mp4 (1080x1920, 30 fps, H.264, with the scene's own piece of
+// music from music.mjs, written in code so no licence is involved), <id>-poster.jpg, three sample frames for the
 // review, and <id>.json: the length, size, layout problems the scene
 // reported, and what ffprobe measured.
 
 import { spawn } from 'node:child_process';
-import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { compose, PIECES, wav } from './music.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SCENES = path.join(here, 'scenes');
 const FPS = 30;
 
-/** The pad under each scene: a few soft sine voices, slowly breathing. */
-export const PADS = {
-  'dawn-window': [261.63, 329.63, 392.0, 493.88],
-  'rain-window': [220.0, 261.63, 329.63, 392.0],
-  'paper-boats': [293.66, 369.99, 440.0, 554.37],
-  'night-lights': [196.0, 246.94, 293.66, 369.99],
-};
-
 export function listTemplates() {
-  return Object.keys(PADS).filter((t) => existsSync(path.join(SCENES, `${t}.html`)));
+  return Object.keys(PIECES).filter((t) => existsSync(path.join(SCENES, `${t}.html`)));
 }
 
 function serve(dir) {
@@ -57,24 +50,12 @@ function run(cmd, args, { input } = {}) {
   });
 }
 
-function padFilter(notes, seconds) {
-  const voices = notes
-    .map((f, k) => `${(0.07 - k * 0.012).toFixed(3)}*sin(2*PI*${f}*t)*(0.6+0.4*sin(2*PI*${(0.07 + k * 0.03).toFixed(2)}*t+${k}))`)
-    .join('+');
-  return [
-    `aevalsrc='${voices}':s=48000:d=${seconds}`,
-    'lowpass=f=1800',
-    'aecho=0.8:0.7:420|900:0.25|0.15',
-    `afade=t=in:d=2,afade=t=out:st=${seconds - 2.5}:d=2.5`,
-  ].join(',');
-}
-
 /**
  * Renders [template] with [data] into [outDir]. Returns the report.
  * [chromium] is Playwright's chromium export.
  */
 export async function render({ chromium, template, data, outDir, id = template, seconds, stills: only }) {
-  if (!PADS[template] || !existsSync(path.join(SCENES, `${template}.html`))) throw new Error(`unknown template ${template}`);
+  if (!PIECES[template] || !existsSync(path.join(SCENES, `${template}.html`))) throw new Error(`unknown template ${template}`);
   mkdirSync(outDir, { recursive: true });
   const server = await serve(here);
   const port = server.address().port;
@@ -91,6 +72,8 @@ export async function render({ chromium, template, data, outDir, id = template, 
     if (errors.length) throw new Error(errors.join('\n'));
     const length = seconds ?? (await page.evaluate(() => window.SCENE_DURATION));
     const frames = Math.round(length * FPS);
+    const music = path.join(outDir, `${id}-music.wav`);
+    writeFileSync(music, wav(compose(template, length)));
     const grab = (t, quality = 0.92) =>
       page.evaluate(
         ([time, q]) => {
@@ -116,7 +99,7 @@ export async function render({ chromium, template, data, outDir, id = template, 
       [
         '-y', '-loglevel', 'error',
         '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-',
-        '-f', 'lavfi', '-i', padFilter(PADS[template], length),
+        '-i', music,
         '-c:v', 'libx264', '-preset', 'medium', '-crf', '23', '-pix_fmt', 'yuv420p', '-r', String(FPS),
         '-c:a', 'aac', '-b:a', '128k', '-shortest', '-movflags', '+faststart',
         mp4,
@@ -163,6 +146,7 @@ export async function render({ chromium, template, data, outDir, id = template, 
       problems,
     };
     writeFileSync(path.join(outDir, `${id}.json`), JSON.stringify(report, null, 2));
+    rmSync(music, { force: true });
     return report;
   } finally {
     await browser.close();

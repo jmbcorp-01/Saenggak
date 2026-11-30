@@ -150,7 +150,7 @@ makes today's short vertical videos for Shorts, Reels and TikTok:
    active outreach group per video.
 2. The workflow renders each one from a hand-drawn scene in `promo/scenes`
    (dawn window, rainy bus window, paper boats, night lights): 1080x1920,
-   18 seconds, a soft generated sound pad, ending on the app's name.
+   18 seconds, its own short piece of music (a soft piano or music-box melody over a pad, written in code in `promo/music.mjs`, so there is nothing to license), ending on the app's name.
 3. The files go to `photos/promo/videos/<id>/` in the photos bucket and the
    agent reviews them (`videoRendered`): Claude looks at three frames and the
    words and scores hook, warmth, clarity, fit and safety.

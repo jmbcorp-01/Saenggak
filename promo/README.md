@@ -11,8 +11,11 @@ are written, reviewed, approved and posted.
 - `scenes/lib.js`: shared drawing (wobbly hand-drawn lines, handwriting reveal,
   grain, the closing card) and the layout checks that report words outside
   the safe area.
-- `render.mjs`: renders one scene with Playwright and ffmpeg, with a generated
-  ambient pad, and writes the video, a poster, three review frames and a report.
+- `music.mjs`: each scene's own piece of music, written in code: key, tempo,
+  four chords, a piano or music-box melody drawn from the chord tones (the
+  same every time), a soft pad and a small room reverb. Nothing to license.
+- `render.mjs`: renders one scene with Playwright and ffmpeg, with its music,
+  and writes the video, a poster, three review frames and a report.
   `node render.mjs --template rain-window --data words.json --out out`
 - `daily.mjs`: the morning job (`.github/workflows/promo-video.yml`).
 - `preview.mjs`: a contact sheet of stills, for working on a scene.
