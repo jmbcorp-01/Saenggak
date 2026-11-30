@@ -135,7 +135,9 @@ export function handwrite(ctx, text, x, y, k, opts = {}) {
   ctx.save();
   ctx.font = `${weight} ${size}px ${font}`;
   ctx.textBaseline = 'alphabetic';
-  const lines = wrap(ctx, text, maxWidth);
+  // Centred text must fit on both sides of x, and the safe area is not centred.
+  const room = align === 'center' ? Math.min(maxWidth, 2 * Math.min(x - SAFE.left, SAFE.right - x)) : maxWidth;
+  const lines = wrap(ctx, text, room);
   if (lines.length > maxLines) report('too_many_lines', `${name}: ${lines.length} lines`);
   const total = lines.reduce((n, l) => n + [...l].length, 0) || 1;
   const r = rng(seed);
