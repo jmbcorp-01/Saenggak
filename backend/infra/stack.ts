@@ -148,7 +148,7 @@ export class SaenggakStack extends Stack {
     const fn = (name: string, timeout = 10) => {
       const f = new NodejsFunction(this, name, {
         entry: handlerPath(name),
-        runtime: lambda.Runtime.NODEJS_22_X,
+        runtime: lambda.Runtime.NODEJS_24_X,
         architecture: lambda.Architecture.ARM_64,
         // More memory also means more CPU, which shortens cold starts.
         memorySize: 1024,
@@ -168,7 +168,7 @@ export class SaenggakStack extends Stack {
     // Brings the schema up to date after every deploy, once the database exists.
     const migrateFn = new NodejsFunction(this, 'migrate', {
       entry: handlerPath('migrate'),
-      runtime: lambda.Runtime.NODEJS_22_X,
+      runtime: lambda.Runtime.NODEJS_24_X,
       architecture: lambda.Architecture.ARM_64,
       timeout: Duration.minutes(5),
       environment,
@@ -288,7 +288,7 @@ export class SaenggakStack extends Stack {
     // Sign-ups from throwaway mail services are refused before a code is sent.
     const preSignUp = new NodejsFunction(this, 'preSignUp', {
       entry: handlerPath('preSignUp'),
-      runtime: lambda.Runtime.NODEJS_22_X,
+      runtime: lambda.Runtime.NODEJS_24_X,
       architecture: lambda.Architecture.ARM_64,
       timeout: Duration.seconds(5),
       bundling: { minify: true },

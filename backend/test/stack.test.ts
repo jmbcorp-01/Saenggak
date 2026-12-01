@@ -47,8 +47,14 @@ describe('SaenggakStack', () => {
     });
   });
 
-  it('runs the Node 22 Lambdas outside the VPC', () => {
-    const fns = template.findResources('AWS::Lambda::Function', { Properties: { Runtime: 'nodejs22.x' } });
+  it('runs the Node 24 Lambdas outside the VPC', () => {
+    // No function, CDK's own helpers included, is left on a runtime nearing its end.
+    expect(template.findResources('AWS::Lambda::Function', { Properties: { Runtime: 'nodejs22.x' } })).toEqual({});
+    const fns = Object.fromEntries(
+      Object.entries(
+        template.findResources('AWS::Lambda::Function', { Properties: { Runtime: 'nodejs24.x' } }),
+      ).filter(([id]) => !id.includes('CustomResourceProvider')),
+    );
     // write, api, admin, growth, public, promoAgent, cleanup, migrate and the sign-up check
     expect(Object.keys(fns)).toHaveLength(10);
     for (const f of Object.values(fns)) expect(f.Properties.VpcConfig).toBeUndefined();
