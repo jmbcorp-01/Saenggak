@@ -129,6 +129,16 @@ void main() {
     await tester.tap(find.byKey(const Key('share-card-name')));
     await tester.pumpAndSettle();
     expect(find.text('어느 생각러의 생각 · 직접 타이핑 2분'), findsOneWidget);
+    // The card starts as a 9:16 story, so Instagram shows it whole, and can
+    // be switched to a 4:5 feed post or a square.
+    Size card() => tester.getSize(find.byType(ShareCard));
+    expect(card().width / card().height, closeTo(9 / 16, 0.01));
+    await tester.tap(find.text('피드'));
+    await tester.pumpAndSettle();
+    expect(card().width / card().height, closeTo(4 / 5, 0.01));
+    await tester.tap(find.text('정사각'));
+    await tester.pumpAndSettle();
+    expect(card().width / card().height, closeTo(1, 0.01));
     Navigator.of(tester.element(find.byType(ShareCard))).pop();
     await tester.pumpAndSettle();
 

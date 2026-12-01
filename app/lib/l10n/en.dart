@@ -460,6 +460,11 @@ const english = <String, String>{
   '인스타그램 스토리나 메신저에 올려 보세요. 카드에 내 초대 링크가 함께 가요.':
       "Post it to an Instagram story or a chat. Your invite link goes with it.",
   '내 닉네임 넣기': "Show my name",
+  '스토리': "Story",
+  '정사각': "Square",
+  '인스타그램·카카오톡 스토리 (9:16)': "Instagram and KakaoTalk stories (9:16)",
+  '인스타그램 피드 (4:5)': "Instagram feed (4:5)",
+  '피드·메신저 (1:1)': "Feeds and messengers (1:1)",
   '카드 공유하기': "Share card",
   '생각 공식 계정 소개 다시 허용': "Allow Saenggak to feature this again",
   '생각 공식 계정 소개에서 빼기': "Don't let Saenggak feature this",
