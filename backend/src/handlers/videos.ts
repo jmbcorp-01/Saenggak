@@ -26,6 +26,8 @@ export type VideoDeps = {
   /** The site's address, for the sign-in's return address. */
   site?: string;
   fetchFn?: Fetch;
+  /** Starts the publish job now, without waiting for it (the hourly job does the same). */
+  publishNow?: () => Promise<void>;
 };
 
 const clean = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -48,6 +50,7 @@ const withUrls = (v: Video) => ({
  *   GET  /admin/videos?tab=review|scheduled|done
  *   POST /admin/videos/{id}/decision    { approve, caption?, scheduledFor? }  approve for a time, or skip
  *   POST /admin/videos/{id}/mark        { status: 'posted' | 'rendered' }  posted by hand, or back to review
+ *   POST /admin/videos/{id}/publish     { caption? }  approve for now and start posting to the chosen, connected accounts
  *   GET  /admin/videos/settings         auto-posting settings and the connected accounts
  *   PUT  /admin/videos/settings         { enabled, threshold, perDay, channels }
  *   GET    /admin/videos/accounts                      YouTube and TikTok: app saved, connected, account name
@@ -91,6 +94,21 @@ export async function videoRoutes(deps: VideoDeps, event: Event, me: string): Pr
       const status = parseBody(event)?.status;
       if (!isUuid(id) || (status !== 'posted' && status !== 'rendered')) return json(400, { error: 'bad_request' });
       return (await deps.videos.mark(id, me, status)) ? json(204, null) : json(404, { error: 'not_found' });
+    }
+
+    case 'POST /admin/videos/{id}/publish': {
+      if (!isUuid(id)) return json(400, { error: 'bad_request' });
+      if (!deps.publishNow) return json(503, { error: 'unavailable' });
+      const [settings, connected] = await Promise.all([deps.videos.autoSettings(), deps.videoChannels()]);
+      const targets = settings.channels.filter((c) => connected.includes(c));
+      if (targets.length === 0) return json(409, { error: 'no_channel' });
+      const at = now.toISOString();
+      const b = parseBody(event);
+      const caption = typeof b?.caption === 'string' ? b.caption.trim().slice(0, 600) || undefined : undefined;
+      const done = await deps.videos.decide(id, me, { approve: true, caption, scheduledFor: at, slot: at });
+      if (!done) return json(404, { error: 'not_found' });
+      await deps.publishNow();
+      return json(202, { channels: targets });
     }
 
     case 'GET /admin/videos/settings': {

@@ -394,4 +394,29 @@ describe('admin video routes', () => {
     (e.requestContext.authorizer.jwt.claims as Record<string, unknown>)['cognito:groups'] = '[]';
     expect(parse(await h(e)).status).toBe(403);
   });
+
+  it('posts one now: approves it for this moment and starts the publish job', async () => {
+    const s = fakeStore({ videos: [video()] });
+    let started = 0;
+    const base = {
+      admin: {} as AdminRepository,
+      photoStore: { put: async () => {}, remove: async () => {} },
+      growth: {} as GrowthAdmin,
+      pickNow: async () => 0,
+      channels: async () => [],
+      videos: s.store,
+      now: () => new Date('2026-12-01T08:00:00Z'),
+      publishNow: async () => void started++,
+    };
+    const h = adminHandler({ ...base, videoChannels: async () => ['youtube'] });
+    const r = parse(await h(event('POST /admin/videos/{id}/publish', { pathParameters: { id: VID } })));
+    expect(r).toEqual({ status: 202, body: { channels: ['youtube'] } });
+    expect(started).toBe(1);
+    expect(s.log.find((l) => l[0] === 'decide')?.[3]).toMatchObject({ approve: true, scheduledFor: '2026-12-01T08:00:00.000Z' });
+
+    const none = adminHandler({ ...base, videoChannels: async () => [] });
+    const r2 = parse(await none(event('POST /admin/videos/{id}/publish', { pathParameters: { id: VID } })));
+    expect(r2).toEqual({ status: 409, body: { error: 'no_channel' } });
+    expect(started).toBe(1);
+  });
 });

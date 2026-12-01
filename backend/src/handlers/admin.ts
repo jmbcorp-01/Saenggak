@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { InvokeCommand, LambdaClient } from '@aws-sdk/client-lambda';
 import { pickCandidates } from '../growth/agent.js';
 import { isChannel, LINK_CODE } from '../growth/codes.js';
 import type { AdminPostQuery, AdminRepository, PhotoStore } from '../services/ports.js';
@@ -297,6 +298,15 @@ export const handler = (event: Event) =>
         // Only which accounts have keys; nothing is posted from here.
         videoChannels: async () => videoPublishersFrom(await tokens.read(), async () => {}).map((p) => p.channel),
         tokens,
+        publishNow: async () => {
+          await new LambdaClient({}).send(
+            new InvokeCommand({
+              FunctionName: process.env.PROMO_AGENT_FN,
+              InvocationType: 'Event',
+              Payload: Buffer.from(JSON.stringify({ job: 'publish' })),
+            }),
+          );
+        },
       };
     })()),
   )(event);

@@ -163,4 +163,25 @@ void main() {
     expect(find.text('연결 요청이 만료됐어요. 15분 안에 마쳐 주세요. 다시 연결해 주세요.'), findsOneWidget);
     expect((await backend.videoAccounts()).last.connected, isFalse);
   });
+
+  testWidgets('posts one now once an account is connected', (tester) async {
+    final backend = DemoBackend();
+    await openConsole(tester, backend);
+    await go(tester, 'videos');
+    await tester.tap(find.byKey(const Key('video-publish-now')).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('video-publish-confirm')));
+    await tester.pumpAndSettle();
+    expect(find.text('올릴 곳에 연결된 계정이 없어요. 설정과 계정 연결을 확인해 주세요.'), findsOneWidget);
+
+    await backend.saveVideoApp('youtube', clientId: '1234-abc.apps', clientSecret: 'GOCSPX-secret');
+    await backend.finishVideoConnect('youtube', code: 'demo', state: 'demo');
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+    await tester.tap(find.byKey(const Key('video-publish-now')).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('video-publish-confirm')));
+    await tester.pumpAndSettle();
+    expect(find.text('올리는 중이에요: 유튜브 쇼츠. 몇 분 뒤 예약 탭에서 확인해 주세요.'), findsOneWidget);
+    expect((await backend.promoVideos('scheduled')).items.single.id, 'vid-1');
+  });
 }
