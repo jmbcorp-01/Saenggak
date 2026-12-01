@@ -9,7 +9,28 @@ import '../l10n/l10n.dart';
 import '../theme/tokens.dart';
 import 'symbol_mark.dart';
 
-/// A square card of one thought, for sharing outside the app: the words as
+/// The shape of an exported card, matched to where it will be posted, so
+/// Instagram and the like show the whole card instead of cutting its sides.
+enum ShareCardFormat {
+  /// 9:16, 1080 x 1920: Instagram, Facebook and KakaoTalk stories.
+  story(9 / 16, '스토리'),
+
+  /// 4:5, 1080 x 1350: an Instagram feed post at its tallest.
+  feed(4 / 5, '피드'),
+
+  /// 1:1, 1080 x 1080: feeds and messengers.
+  square(1, '정사각');
+
+  const ShareCardFormat(this.aspectRatio, this.label);
+
+  /// Width over height.
+  final double aspectRatio;
+
+  /// The Korean label, translated with t().
+  final String label;
+}
+
+/// A card of one thought, for sharing outside the app: the words as
 /// typed, who wrote them (or no one, for anonymous sharing), how long the
 /// typing took, and the 생각 mark. The same card is used by writers sharing
 /// their own post and by admins posting to Saenggak's own accounts.
@@ -21,10 +42,12 @@ class ShareCard extends StatelessWidget {
     this.authorName,
     this.similarPeople = 0,
     this.lang = 'ko',
+    this.format = ShareCardFormat.square,
   });
 
   final String body;
   final Duration typingTime;
+  final ShareCardFormat format;
 
   /// Null for a card without a name.
   final String? authorName;
@@ -48,14 +71,17 @@ class ShareCard extends StatelessWidget {
         : (ko ? '$authorName님의 생각' : 'A thought by $authorName');
     final typed = ko ? '직접 타이핑 $minutes분' : 'Typed by hand in $minutes min';
     return AspectRatio(
-      aspectRatio: 1,
+      aspectRatio: format.aspectRatio,
       child: LayoutBuilder(
         builder: (context, box) {
           // Everything scales with the card, so the 1080 px export matches the preview.
           final u = box.maxWidth / 360;
+          // A story's top and bottom sit under Instagram's own bars (the
+          // profile row and the reply box), so its content keeps clear of them.
+          final story = format == ShareCardFormat.story;
           return Container(
             color: _paper,
-            padding: EdgeInsets.fromLTRB(30 * u, 30 * u, 30 * u, 26 * u),
+            padding: EdgeInsets.fromLTRB(30 * u, (story ? 96 : 30) * u, 30 * u, (story ? 110 : 26) * u),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -177,6 +203,7 @@ class ShareCardSheet extends StatefulWidget {
 class _ShareCardSheetState extends State<ShareCardSheet> {
   final _card = GlobalKey();
   bool _withName = true;
+  ShareCardFormat _format = ShareCardFormat.story;
   bool _busy = false;
 
   Future<void> _share(BuildContext buttonContext) async {
@@ -196,6 +223,12 @@ class _ShareCardSheetState extends State<ShareCardSheet> {
     }
   }
 
+  String _formatHint(ShareCardFormat f) => switch (f) {
+    ShareCardFormat.story => t('인스타그램·카카오톡 스토리 (9:16)'),
+    ShareCardFormat.feed => t('인스타그램 피드 (4:5)'),
+    ShareCardFormat.square => t('피드·메신저 (1:1)'),
+  };
+
   @override
   Widget build(BuildContext context) {
     return SafeArea(
@@ -209,9 +242,21 @@ class _ShareCardSheetState extends State<ShareCardSheet> {
             const SizedBox(height: 4),
             Text(t('인스타그램 스토리나 메신저에 올려 보세요. 카드에 내 초대 링크가 함께 가요.'), style: SgText.small),
             const SizedBox(height: 16),
+            SegmentedButton<ShareCardFormat>(
+              key: const Key('share-card-format'),
+              showSelectedIcon: false,
+              segments: [
+                for (final f in ShareCardFormat.values)
+                  ButtonSegment(value: f, label: Text(t(f.label)), tooltip: _formatHint(f)),
+              ],
+              selected: {_format},
+              onSelectionChanged: (s) => setState(() => _format = s.first),
+            ),
+            const SizedBox(height: 12),
             Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 340),
+                // A tall story card is previewed smaller, so the button stays on screen.
+                constraints: BoxConstraints(maxWidth: (_format.aspectRatio * 440).clamp(0, 340).toDouble()),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(12),
                   child: RepaintBoundary(
@@ -222,6 +267,7 @@ class _ShareCardSheetState extends State<ShareCardSheet> {
                       authorName: _withName ? widget.authorName : null,
                       similarPeople: widget.similarPeople,
                       lang: widget.lang,
+                      format: _format,
                     ),
                   ),
                 ),
