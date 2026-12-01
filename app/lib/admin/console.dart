@@ -8,6 +8,7 @@ import '../models/admin.dart';
 import '../screens/admin_growth.dart';
 import '../theme/tokens.dart';
 import 'common.dart';
+import 'connect_return.dart';
 import 'outreach.dart';
 import 'pages.dart';
 import 'user_detail.dart';
@@ -48,18 +49,36 @@ class AdminScope extends InheritedWidget {
 /// the right. Made for a PC browser; on a narrow window the sidebar folds
 /// into a menu.
 class AdminConsole extends StatefulWidget {
-  const AdminConsole({super.key, required this.backend, required this.adminHandle, required this.onSignOut});
+  const AdminConsole({
+    super.key,
+    required this.backend,
+    required this.adminHandle,
+    required this.onSignOut,
+    this.connect,
+  });
 
   final Backend backend;
   final String adminHandle;
   final VoidCallback onSignOut;
+
+  /// Back from signing in as a video account: opens on 홍보 영상 to finish it.
+  final ConnectReturn? connect;
 
   @override
   State<AdminConsole> createState() => AdminConsoleState();
 }
 
 class AdminConsoleState extends State<AdminConsole> {
-  AdminPage page = AdminPage.home;
+  late AdminPage page = widget.connect == null ? AdminPage.home : AdminPage.videos;
+  late ConnectReturn? _connect = widget.connect;
+
+  /// The video account sign-in to finish, once; the videos page takes it.
+  ConnectReturn? takeConnectReturn() {
+    final c = _connect;
+    _connect = null;
+    return c;
+  }
+
   AdminStats? stats;
   Timer? _tick;
 

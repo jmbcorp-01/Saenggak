@@ -213,6 +213,20 @@ abstract class Backend {
   /// [status] is posted (put up by hand) or rendered (back to review).
   Future<void> markVideo(String id, String status);
   Future<VideoAutoSettings> saveVideoSettings(VideoAutoSettings settings);
+
+  /// YouTube and TikTok: whether each app is saved and signed in.
+  Future<List<VideoAccount>> videoAccounts();
+
+  /// Saves the app made in Google Cloud (client id and secret) or TikTok for
+  /// Developers (client key and secret).
+  Future<VideoAccount> saveVideoApp(String channel, {required String clientId, required String clientSecret});
+
+  /// The sign-in page to send the browser to.
+  Future<Uri> startVideoConnect(String channel);
+
+  /// What Google or TikTok sent back to /admin/connect/{channel}.
+  Future<VideoAccount> finishVideoConnect(String channel, {required String code, required String state});
+  Future<VideoAccount> disconnectVideoAccount(String channel);
 }
 
 class FeedPage {

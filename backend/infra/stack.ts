@@ -260,6 +260,8 @@ export class SaenggakStack extends Stack {
       },
     });
     socialTokens.grantRead(admin);
+    // The console connects the YouTube and TikTok accounts and saves their keys.
+    socialTokens.grantWrite(admin);
     socialTokens.grantRead(promoAgent);
     socialTokens.grantWrite(promoAgent);
     for (const f of [admin, promoAgent]) f.addEnvironment('SOCIAL_TOKENS_SECRET_ARN', socialTokens.secretArn);
@@ -410,6 +412,11 @@ export class SaenggakStack extends Stack {
       ['/admin/videos/settings', M.PUT, adminIntegration],
       ['/admin/videos/{id}/decision', M.POST, adminIntegration],
       ['/admin/videos/{id}/mark', M.POST, adminIntegration],
+      ['/admin/videos/accounts', M.GET, adminIntegration],
+      ['/admin/videos/accounts/{channel}', M.DELETE, adminIntegration],
+      ['/admin/videos/accounts/{channel}/app', M.PUT, adminIntegration],
+      ['/admin/videos/accounts/{channel}/start', M.POST, adminIntegration],
+      ['/admin/videos/accounts/{channel}/finish', M.POST, adminIntegration],
       ['/me/sharing', M.GET, growthIntegration],
       ['/me/sharing', M.PUT, growthIntegration],
       ['/posts/{id}/sharing', M.PUT, growthIntegration],

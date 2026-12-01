@@ -188,21 +188,53 @@ is skipped; the console shows which are connected.
 
 - **Instagram Reels and Threads**: the same `instagramUserId`/`instagramToken`
   and `threadsUserId`/`threadsToken` as above. Nothing more to add.
-- **YouTube Shorts**: in Google Cloud, enable **YouTube Data API v3**, create
-  an OAuth client (type *Web application*, redirect
-  `https://developers.google.com/oauthplayground`), then in the OAuth
-  Playground sign in as the channel's owner with the scope
-  `https://www.googleapis.com/auth/youtube.upload` (use your own client in its
-  settings) and exchange for a refresh token. Add
-  `youtubeClientId`, `youtubeClientSecret`, `youtubeRefreshToken`. Until
-  Google verifies the project, uploads may be kept private; publish the OAuth
-  consent screen and request verification for public uploads.
-- **TikTok**: create an app at developers.tiktok.com with **Content Posting
-  API** and the scope `video.upload`, sign in once as the account and keep the
-  refresh token. Add `tiktokClientKey`, `tiktokClientSecret`,
-  `tiktokRefreshToken`. Until TikTok audits the app, videos arrive in the
-  account's inbox as drafts; finish posting them in the TikTok app. The agent
-  saves the new refresh token TikTok hands back each time.
+- **YouTube Shorts** and **TikTok** connect from the console: **홍보 영상 →
+  계정 연결**. Each needs an app made once (below). Paste its id and secret,
+  press **연결하기**, sign in as the account and allow uploads; the browser
+  comes back to `/admin/connect/{youtube|tiktok}` and the console keeps the
+  refresh token and shows the account's name. No token is copied by hand.
+  **연결 끊기** forgets it. (Keys pasted into the secret by hand still work:
+  `youtubeClientId`, `youtubeClientSecret`, `youtubeRefreshToken`,
+  `tiktokClientKey`, `tiktokClientSecret`, `tiktokRefreshToken`.)
+
+#### The YouTube app (Google Cloud)
+
+1. At console.cloud.google.com, create a project (e.g. *Saenggak*) and
+   enable **YouTube Data API v3**.
+2. **Google Auth Platform** (OAuth consent screen): type **External**, app
+   name 생각, support email; add the scopes `youtube.upload` and
+   `youtube.readonly`. Then **Publish app** (status *In production*). In
+   *Testing* status Google drops the refresh token after 7 days and uploads
+   stop. An unverified app shows a warning on sign-in; choose *Advanced → Go
+   to 생각* — that is fine for the owner's own channel.
+3. **Clients → Create client**, type **Web application**, and under
+   *Authorized redirect URIs* add exactly the address the console shows
+   (`https://saenggak.app/admin/connect/youtube`). Copy the client id and
+   secret into the console.
+4. When signing in, pick the **channel** (brand account) the videos go to;
+   the console shows its title so a wrong pick is easy to see.
+5. **Public uploads need Google's audit.** Videos uploaded through the API by
+   a project that has not passed the *YouTube API Services audit* are locked
+   as private. Apply with the *YouTube API Services – Audit and Quota
+   Extension Form* (describe: the owner's own channel, one short a day,
+   approved in an admin console). Until then, post approved videos by hand
+   from 홍보 영상 (open the video, copy the caption, 직접 올렸어요).
+
+#### The TikTok app (TikTok for Developers)
+
+1. At developers.tiktok.com, sign in, create an app (organisation or
+   individual), add **Login Kit** and **Content Posting API**, and the scopes
+   `user.info.basic` and `video.upload`.
+2. Under Login Kit → *Redirect URI* (Web), add exactly
+   `https://saenggak.app/admin/connect/tiktok`. Fill in the app's icon, terms
+   (`https://saenggak.app/terms.html`) and privacy
+   (`https://saenggak.app/privacy.html`) links.
+3. Before the app is approved, use its **Sandbox** and add the Saenggak
+   TikTok account as a target user; submit the app for review when ready.
+4. Copy the client key and secret into the console and press 연결하기.
+5. Until TikTok audits the app, videos land in the account's TikTok inbox as
+   drafts; finish posting them in the TikTok app. The agent saves the new
+   refresh token TikTok hands back each time (it lasts a year when unused).
 
 ## Cost
 

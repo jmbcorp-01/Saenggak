@@ -2,10 +2,13 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../api/backend.dart' show ApiException;
+import '../core/replace_url.dart';
 import '../l10n/l10n.dart';
 import '../models/video.dart';
 import '../theme/tokens.dart';
 import 'common.dart';
+import 'connect_return.dart';
 import 'console.dart';
 import 'pages.dart' show PageList;
 
@@ -77,7 +80,43 @@ class _VideosPageState extends State<VideosPage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_page == null && _error == null) _load();
+    final back = AdminScope.of(context).takeConnectReturn();
+    if (back != null) {
+      _finishConnect(back);
+    } else if (_page == null && _error == null) {
+      _load();
+    }
+  }
+
+  /// Back from Google or TikTok: keeps the sign-in, then shows the accounts.
+  Future<void> _finishConnect(ConnectReturn back) async {
+    // A reload must not send the used code again.
+    replaceUrl('/admin/');
+    final name = videoChannelName(back.channel);
+    String message;
+    if (back.code == null || back.state == null) {
+      message = t('{0} 연결을 취소했어요.', [name]);
+    } else {
+      try {
+        final a = await AdminScope.of(context).backend
+            .finishVideoConnect(back.channel, code: back.code!, state: back.state!);
+        message = a.account == null ? t('{0} 계정을 연결했어요.', [name]) : t('{0} 계정을 연결했어요: {1}', [name, a.account!]);
+      } catch (e) {
+        message = connectFailure(e);
+      }
+    }
+    if (!mounted) return;
+    toast(context, message);
+    await _load();
+    if (mounted) _accounts();
+  }
+
+  Future<void> _accounts() async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => AdminScope(console: AdminScope.of(context), child: const _AccountsDialog()),
+    );
+    if (mounted) _load();
   }
 
   Future<void> _load() async {
@@ -139,7 +178,7 @@ class _VideosPageState extends State<VideosPage> {
                 selected: {_tab},
                 onSelectionChanged: (v) => _switch(v.first),
               ),
-              if (page != null) _AutoSummary(page: page, onEdit: () => _settings(page)),
+              if (page != null) _AutoSummary(page: page, onEdit: () => _settings(page), onAccounts: _accounts),
             ],
           ),
         ),
@@ -165,10 +204,11 @@ class _VideosPageState extends State<VideosPage> {
 }
 
 class _AutoSummary extends StatelessWidget {
-  const _AutoSummary({required this.page, required this.onEdit});
+  const _AutoSummary({required this.page, required this.onEdit, required this.onAccounts});
 
   final VideoPage page;
   final VoidCallback onEdit;
+  final VoidCallback onAccounts;
 
   @override
   Widget build(BuildContext context) {
@@ -190,6 +230,7 @@ class _AutoSummary extends StatelessWidget {
         ),
         const SizedBox(width: 4),
         TextButton(key: const Key('video-settings'), onPressed: onEdit, child: Text(t('설정'))),
+        TextButton(key: const Key('video-accounts'), onPressed: onAccounts, child: Text(t('계정 연결'))),
       ],
     );
   }
@@ -561,6 +602,249 @@ class _SettingsDialogState extends State<_SettingsDialog> {
         TextButton(onPressed: () => Navigator.pop(context), child: Text(t('취소'))),
         FilledButton(key: const Key('video-settings-save'), onPressed: _save, child: Text(t('저장'))),
       ],
+    );
+  }
+}
+
+/// Why a video account did not connect, in words an admin can act on.
+String connectFailure(Object e) => switch (e is ApiException ? e.code : '') {
+  'bad_state' => t('연결 요청이 만료됐어요. 15분 안에 마쳐 주세요. 다시 연결해 주세요.'),
+  'no_refresh_token' => t('계정이 오래 쓸 수 있는 허가를 주지 않았어요. 다시 연결해 주세요.'),
+  'exchange_failed' => t('구글이나 틱톡이 연결을 거절했어요. 앱 정보와 등록한 주소가 맞는지 확인해 주세요.'),
+  'no_app' => t('먼저 앱 정보를 저장해 주세요.'),
+  _ => failure(e),
+};
+
+/// YouTube and TikTok: save the app made in Google Cloud or TikTok for
+/// Developers, then sign in as the account once. Nothing to copy by hand.
+class _AccountsDialog extends StatefulWidget {
+  const _AccountsDialog();
+
+  @override
+  State<_AccountsDialog> createState() => _AccountsDialogState();
+}
+
+class _AccountsDialogState extends State<_AccountsDialog> {
+  List<VideoAccount>? _list;
+  String? _error;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_list == null && _error == null) _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final l = await AdminScope.of(context).backend.videoAccounts();
+      if (mounted) setState(() => (_list = l, _error = null));
+    } catch (e) {
+      if (mounted) setState(() => _error = failure(e));
+    }
+  }
+
+  void _replace(VideoAccount a) =>
+      setState(() => _list = [for (final x in _list ?? const <VideoAccount>[]) x.channel == a.channel ? a : x]);
+
+  @override
+  Widget build(BuildContext context) {
+    final list = _list;
+    return AlertDialog(
+      title: Text(t('영상 계정 연결')),
+      content: SizedBox(
+        width: 520,
+        child: list == null
+            ? LoadState(error: _error, onRetry: _load)
+            : SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(t('인스타그램과 스레드는 지금처럼 비밀 값으로 연결해요. 유튜브와 틱톡은 여기서 앱 정보를 넣고 한 번 로그인하면 끝이에요.'), style: SgText.small),
+                    for (final a in list) ...[
+                      const SizedBox(height: 20),
+                      _AccountBlock(key: ValueKey(a.channel), account: a, onChanged: _replace),
+                    ],
+                  ],
+                ),
+              ),
+      ),
+      actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(t('닫기')))],
+    );
+  }
+}
+
+class _AccountBlock extends StatefulWidget {
+  const _AccountBlock({super.key, required this.account, required this.onChanged});
+
+  final VideoAccount account;
+  final ValueChanged<VideoAccount> onChanged;
+
+  @override
+  State<_AccountBlock> createState() => _AccountBlockState();
+}
+
+class _AccountBlockState extends State<_AccountBlock> {
+  late final _id = TextEditingController(text: widget.account.clientId ?? '');
+  final _secret = TextEditingController();
+  late bool _editing = !widget.account.hasApp;
+  bool _busy = false;
+
+  VideoAccount get a => widget.account;
+  bool get _youtube => a.channel == 'youtube';
+
+  @override
+  void dispose() {
+    _id.dispose();
+    _secret.dispose();
+    super.dispose();
+  }
+
+  Future<void> _run(Future<void> Function() job) async {
+    setState(() => _busy = true);
+    try {
+      await job();
+    } catch (e) {
+      if (mounted) toast(context, connectFailure(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _saveApp() => _run(() async {
+    final id = _id.text.trim();
+    final secret = _secret.text.trim();
+    if (id.length < 8 || secret.length < 8) {
+      toast(context, t('ID와 비밀 값을 둘 다 넣어 주세요.'));
+      return;
+    }
+    final next = await AdminScope.of(context).backend.saveVideoApp(a.channel, clientId: id, clientSecret: secret);
+    if (!mounted) return;
+    _secret.clear();
+    setState(() => _editing = false);
+    widget.onChanged(next);
+    toast(context, t('앱 정보를 저장했어요. 이제 연결하기를 눌러 주세요.'));
+  });
+
+  Future<void> _connect() => _run(() async {
+    final url = await AdminScope.of(context).backend.startVideoConnect(a.channel);
+    // The same tab: Google or TikTok sends it back to /admin/connect/….
+    await launchUrl(url, webOnlyWindowName: '_self');
+  });
+
+  Future<void> _disconnect() => _run(() async {
+    final next = await AdminScope.of(context).backend.disconnectVideoAccount(a.channel);
+    if (!mounted) return;
+    widget.onChanged(next);
+    toast(context, t('{0} 연결을 끊었어요.', [videoChannelName(a.channel)]));
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final status = a.connected
+        ? t('연결됨')
+        : a.hasApp
+        ? t('로그인 필요')
+        : t('앱 정보 필요');
+    return Container(
+      key: Key('video-account-${a.channel}'),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        border: Border.all(color: SgColors.line),
+        borderRadius: BorderRadius.circular(SgRadius.md),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Text(
+                videoChannelName(a.channel),
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: SgColors.ink),
+              ),
+              const SizedBox(width: 8),
+              Tag(status, strong: a.connected),
+            ],
+          ),
+          if (a.connected) ...[
+            const SizedBox(height: 6),
+            Text(a.account == null ? t('계정 이름은 읽지 못했어요.') : t('계정: {0}', [a.account!]), style: SgText.meta),
+          ],
+          const SizedBox(height: 10),
+          Text(
+            _youtube
+                ? t('구글 클라우드의 OAuth 클라이언트에 아래 주소를 "승인된 리디렉션 URI"로 넣어 주세요.')
+                : t('틱톡 개발자 앱의 Login Kit에 아래 주소를 Redirect URI로 넣어 주세요.'),
+            style: SgText.small,
+          ),
+          Row(
+            children: [
+              Expanded(child: SelectableText(a.redirectUri, style: SgText.meta)),
+              IconButton(
+                tooltip: t('복사'),
+                icon: const Icon(Icons.copy, size: 18),
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: a.redirectUri));
+                  if (context.mounted) toast(context, t('주소를 복사했어요.'));
+                },
+              ),
+            ],
+          ),
+          if (_editing) ...[
+            const SizedBox(height: 8),
+            TextField(
+              key: Key('video-app-id-${a.channel}'),
+              controller: _id,
+              decoration: InputDecoration(labelText: _youtube ? t('클라이언트 ID') : t('Client key')),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              key: Key('video-app-secret-${a.channel}'),
+              controller: _secret,
+              obscureText: true,
+              decoration: InputDecoration(labelText: _youtube ? t('클라이언트 보안 비밀번호') : t('Client secret')),
+            ),
+          ] else ...[
+            const SizedBox(height: 4),
+            Text(t('앱: {0}', [a.clientId ?? '']), style: SgText.small, overflow: TextOverflow.ellipsis),
+          ],
+          const SizedBox(height: 8),
+          Text(
+            _youtube ? t('구글 감사를 받기 전에는 올린 영상이 비공개로 잠겨요.') : t('틱톡 앱 심사 전에는 틱톡 앱의 초안함으로 들어가요. 거기서 게시를 눌러 주세요.'),
+            style: SgText.small,
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            alignment: WrapAlignment.end,
+            children: [
+              if (_editing) ...[
+                if (a.hasApp)
+                  TextButton(onPressed: _busy ? null : () => setState(() => _editing = false), child: Text(t('취소'))),
+                FilledButton(
+                  key: Key('video-app-save-${a.channel}'),
+                  onPressed: _busy ? null : _saveApp,
+                  child: Text(t('앱 정보 저장')),
+                ),
+              ] else ...[
+                TextButton(onPressed: _busy ? null : () => setState(() => _editing = true), child: Text(t('앱 정보 바꾸기'))),
+                if (a.connected)
+                  OutlinedButton(
+                    key: Key('video-disconnect-${a.channel}'),
+                    onPressed: _busy ? null : _disconnect,
+                    child: Text(t('연결 끊기')),
+                  ),
+                FilledButton(
+                  key: Key('video-connect-${a.channel}'),
+                  onPressed: _busy ? null : _connect,
+                  child: Text(a.connected ? t('다시 연결') : t('연결하기')),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:saenggak/admin/admin_app.dart';
+import 'package:saenggak/admin/connect_return.dart';
 import 'package:saenggak/api/demo_backend.dart';
 import 'package:saenggak/models/video.dart';
 
@@ -93,5 +95,72 @@ void main() {
     await tester.pumpAndSettle();
     expect((await backend.promoVideos('review')).settings.enabled, isTrue);
     expect(find.text('자동 게시 켜짐'), findsOneWidget);
+  });
+
+  test('reads the return from Google or TikTok, and nothing else', () {
+    final r = ConnectReturn.from(Uri.parse('https://saenggak.app/admin/connect/youtube?code=4%2F0Ab&state=s.m'))!;
+    expect((r.channel, r.code, r.state, r.error), ('youtube', '4/0Ab', 's.m', null));
+    expect(
+      ConnectReturn.from(Uri.parse('https://saenggak.app/admin/connect/tiktok?error=access_denied'))!.error,
+      'access_denied',
+    );
+    expect(ConnectReturn.from(Uri.parse('https://saenggak.app/admin/')), isNull);
+    expect(ConnectReturn.from(Uri.parse('https://saenggak.app/admin/connect/instagram?code=a&state=b')), isNull);
+    expect(ConnectReturn.from(Uri.parse('https://saenggak.app/admin/connect/youtube')), isNull);
+  });
+
+  testWidgets('saves the YouTube app, then the return from Google connects it', (tester) async {
+    final backend = DemoBackend();
+    await openConsole(tester, backend);
+    await go(tester, 'videos');
+    await tester.tap(find.byKey(const Key('video-accounts')));
+    await tester.pumpAndSettle();
+    expect(find.text('영상 계정 연결'), findsOneWidget);
+    expect(find.text('앱 정보 필요'), findsNWidgets(2));
+    expect(find.text('https://saenggak.app/admin/connect/youtube'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('video-app-id-youtube')), '1234-abc.apps.googleusercontent.com');
+    await tester.enterText(find.byKey(const Key('video-app-secret-youtube')), 'GOCSPX-secret');
+    await tester.tap(find.byKey(const Key('video-app-save-youtube')));
+    await tester.pumpAndSettle();
+    expect(find.text('로그인 필요'), findsOneWidget);
+    expect(find.byKey(const Key('video-connect-youtube')), findsOneWidget);
+    final saved = (await backend.videoAccounts()).first;
+    expect((saved.hasApp, saved.connected), (true, false));
+
+    // The browser comes back from Google to /admin/connect/youtube.
+    tester.view.physicalSize = const Size(1440, 1000);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      AdminApp(
+        backend: backend,
+        connect: const ConnectReturn(channel: 'youtube', code: 'demo', state: 'demo'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('유튜브 쇼츠 계정을 연결했어요: 생각 Saenggak'), findsOneWidget);
+    expect(find.text('계정: 생각 Saenggak'), findsOneWidget);
+    expect((await backend.videoAccounts()).first.connected, isTrue);
+
+    await tester.tap(find.byKey(const Key('video-disconnect-youtube')));
+    await tester.pumpAndSettle();
+    expect((await backend.videoAccounts()).first.connected, isFalse);
+  });
+
+  testWidgets('says so when the sign-in was turned down or ran out', (tester) async {
+    final backend = DemoBackend();
+    await backend.saveVideoApp('tiktok', clientId: 'aw1234567', clientSecret: 'secret-123');
+    tester.view.physicalSize = const Size(1440, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      AdminApp(
+        backend: backend,
+        connect: const ConnectReturn(channel: 'tiktok', code: 'c', state: 'old'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('연결 요청이 만료됐어요. 15분 안에 마쳐 주세요. 다시 연결해 주세요.'), findsOneWidget);
+    expect((await backend.videoAccounts()).last.connected, isFalse);
   });
 }

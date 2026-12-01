@@ -143,3 +143,46 @@ class VideoPage {
 
 /// Every account a video can go to.
 const videoChannels = ['youtube', 'instagram', 'tiktok', 'threads'];
+
+/// One of Saenggak's own video accounts that the console connects by signing
+/// in (YouTube and TikTok). Never carries the app's secret or the token.
+class VideoAccount {
+  const VideoAccount({
+    required this.channel,
+    this.clientId,
+    this.hasApp = false,
+    this.connected = false,
+    this.account,
+    this.redirectUri = '',
+  });
+
+  factory VideoAccount.fromJson(Map<String, dynamic> j) => VideoAccount(
+    channel: j['channel'] as String,
+    clientId: j['clientId'] as String?,
+    hasApp: j['hasApp'] as bool? ?? false,
+    connected: j['connected'] as bool? ?? false,
+    account: j['account'] as String?,
+    redirectUri: j['redirectUri'] as String? ?? '',
+  );
+
+  /// youtube or tiktok.
+  final String channel;
+
+  /// The app's client id (YouTube) or client key (TikTok).
+  final String? clientId;
+
+  /// The app's id and secret are saved.
+  final bool hasApp;
+
+  /// Signed in as the account; videos can go there.
+  final bool connected;
+
+  /// The YouTube channel's title or the TikTok name, when known.
+  final String? account;
+
+  /// The address to register in Google Cloud or TikTok for Developers.
+  final String redirectUri;
+}
+
+/// The accounts the console connects by signing in.
+const videoAccountChannels = ['youtube', 'tiktok'];

@@ -1015,6 +1015,54 @@ class DemoBackend implements Backend {
     _log(settings.enabled ? 'video_auto_on' : 'video_auto_off', _me.id);
     return _videoSettings;
   }
+
+  late final Map<String, VideoAccount> _accounts = {
+    for (final c in videoAccountChannels)
+      c: VideoAccount(channel: c, redirectUri: 'https://saenggak.app/admin/connect/$c'),
+  };
+
+  VideoAccount _account(String channel) => _accounts[channel] ?? (throw const ApiException(400, 'bad_request'));
+
+  VideoAccount _setAccount(VideoAccount a, {String? clientId, bool? hasApp, bool? connected, String? account}) =>
+      _accounts[a.channel] = VideoAccount(
+        channel: a.channel,
+        clientId: clientId ?? a.clientId,
+        hasApp: hasApp ?? a.hasApp,
+        connected: connected ?? a.connected,
+        account: (connected ?? a.connected) ? (account ?? a.account) : null,
+        redirectUri: a.redirectUri,
+      );
+
+  @override
+  Future<List<VideoAccount>> videoAccounts() async => [for (final c in videoAccountChannels) _accounts[c]!];
+
+  @override
+  Future<VideoAccount> saveVideoApp(String channel, {required String clientId, required String clientSecret}) async {
+    final a = _account(channel);
+    if (clientId.trim().length < 8 || clientSecret.trim().length < 8) throw const ApiException(400, 'bad_request');
+    final changed = a.clientId != clientId.trim();
+    return _setAccount(a, clientId: clientId.trim(), hasApp: true, connected: changed ? false : null);
+  }
+
+  /// The demo has no Google or TikTok: the sign-in page is the return address itself.
+  @override
+  Future<Uri> startVideoConnect(String channel) async {
+    final a = _account(channel);
+    if (!a.hasApp) throw const ApiException(409, 'no_app');
+    return Uri.parse('${a.redirectUri}?code=demo&state=demo');
+  }
+
+  @override
+  Future<VideoAccount> finishVideoConnect(String channel, {required String code, required String state}) async {
+    final a = _account(channel);
+    if (!a.hasApp) throw const ApiException(409, 'no_app');
+    if (state != 'demo') throw const ApiException(409, 'bad_state');
+    _log('video_account_connect', channel);
+    return _setAccount(a, connected: true, account: channel == 'youtube' ? '생각 Saenggak' : 'saenggak.app');
+  }
+
+  @override
+  Future<VideoAccount> disconnectVideoAccount(String channel) async => _setAccount(_account(channel), connected: false);
 }
 
 List<PromoVideo> _sampleVideos(DateTime now) {

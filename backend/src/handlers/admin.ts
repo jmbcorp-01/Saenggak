@@ -296,6 +296,7 @@ export const handler = (event: Event) =>
         videos: new AuroraVideoRepository(),
         // Only which accounts have keys; nothing is posted from here.
         videoChannels: async () => videoPublishersFrom(await tokens.read(), async () => {}).map((p) => p.channel),
+        tokens,
       };
     })()),
   )(event);
