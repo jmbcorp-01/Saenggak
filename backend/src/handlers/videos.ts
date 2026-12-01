@@ -3,6 +3,17 @@ import { nextEveningSlot } from '../growth/codes.js';
 import { photoUrl } from '../services/photos.js';
 import { VIDEO_CHANNELS, type Video, type VideoStatus, type VideoStore } from '../services/videoPorts.js';
 import { cleanSettings } from '../services/videoRepository.js';
+import type { Fetch, SocialTokens } from '../services/meta.js';
+import {
+  accountView,
+  ACCOUNT_CHANNELS,
+  appPatch,
+  authorizeUrl,
+  ConnectError,
+  disconnectPatch,
+  finishConnect,
+  isAccountChannel,
+} from '../services/videoAccounts.js';
 import { isUuid, json, parseBody, type Event } from './http.js';
 
 export type VideoDeps = {
@@ -10,7 +21,14 @@ export type VideoDeps = {
   /** Which of Saenggak's own accounts that take video are connected. */
   videoChannels: () => Promise<string[]>;
   now?: () => Date;
+  /** The SocialTokens secret, for connecting the YouTube and TikTok accounts. */
+  tokens?: { read(): Promise<SocialTokens>; patch(p: Partial<SocialTokens>): Promise<SocialTokens> };
+  /** The site's address, for the sign-in's return address. */
+  site?: string;
+  fetchFn?: Fetch;
 };
+
+const clean = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
 const TABS: Record<string, VideoStatus[]> = {
   review: ['rendered'],
@@ -32,6 +50,11 @@ const withUrls = (v: Video) => ({
  *   POST /admin/videos/{id}/mark        { status: 'posted' | 'rendered' }  posted by hand, or back to review
  *   GET  /admin/videos/settings         auto-posting settings and the connected accounts
  *   PUT  /admin/videos/settings         { enabled, threshold, perDay, channels }
+ *   GET    /admin/videos/accounts                      YouTube and TikTok: app saved, connected, account name
+ *   PUT    /admin/videos/accounts/{channel}/app        { clientId, clientSecret }  the app made in Google Cloud or TikTok
+ *   POST   /admin/videos/accounts/{channel}/start      where to send the browser to sign in as the account
+ *   POST   /admin/videos/accounts/{channel}/finish     { code, state }  what came back; keeps the refresh token
+ *   DELETE /admin/videos/accounts/{channel}            forgets the sign-in
  * Returns null for any other route.
  */
 export async function videoRoutes(deps: VideoDeps, event: Event, me: string): Promise<APIGatewayProxyResultV2 | null> {
@@ -83,5 +106,62 @@ export async function videoRoutes(deps: VideoDeps, event: Event, me: string): Pr
       return json(200, { settings });
     }
   }
+  if (event.routeKey.includes(' /admin/videos/accounts')) {
+    return accountRoutes(deps, event, me, now);
+  }
   return null;
+}
+
+async function accountRoutes(deps: VideoDeps, event: Event, me: string, now: Date): Promise<APIGatewayProxyResultV2> {
+  const { tokens } = deps;
+  const site = deps.site ?? '';
+  if (!tokens || !site) return json(503, { error: 'unavailable' });
+  if (event.routeKey === 'GET /admin/videos/accounts') {
+    const t = await tokens.read();
+    return json(200, { accounts: ACCOUNT_CHANNELS.map((c) => accountView(t, c, site)) });
+  }
+  const channel = event.pathParameters?.channel;
+  if (!isAccountChannel(channel)) return json(400, { error: 'bad_request' });
+  switch (event.routeKey) {
+    case 'PUT /admin/videos/accounts/{channel}/app': {
+      const b = parseBody(event);
+      const clientId = clean(b?.clientId, 300);
+      const clientSecret = clean(b?.clientSecret, 300);
+      if (clientId.length < 8 || clientSecret.length < 8 || /\s/.test(clientId + clientSecret)) {
+        return json(400, { error: 'bad_request' });
+      }
+      const next = await tokens.patch(appPatch(await tokens.read(), channel, clientId, clientSecret));
+      console.log('video account app saved', channel, 'by', me);
+      return json(200, { account: accountView(next, channel, site) });
+    }
+
+    case 'POST /admin/videos/accounts/{channel}/start': {
+      const url = authorizeUrl(await tokens.read(), channel, site, me, now.getTime());
+      return url ? json(200, { url }) : json(409, { error: 'no_app' });
+    }
+
+    case 'POST /admin/videos/accounts/{channel}/finish': {
+      const b = parseBody(event);
+      const code = clean(b?.code, 2000);
+      const state = clean(b?.state, 1000);
+      if (!code || !state) return json(400, { error: 'bad_request' });
+      try {
+        const done = await finishConnect(await tokens.read(), channel, site, me, code, state, now.getTime(), deps.fetchFn);
+        const next = await tokens.patch(done.patch);
+        console.log('video account connected', channel, 'by', me);
+        return json(200, { account: accountView(next, channel, site) });
+      } catch (e) {
+        if (!(e instanceof ConnectError)) throw e;
+        console.error('video account connect failed', channel, e.code, e.message);
+        return json(e.code === 'exchange_failed' ? 502 : 409, { error: e.code, detail: e.message.slice(0, 200) });
+      }
+    }
+
+    case 'DELETE /admin/videos/accounts/{channel}': {
+      const next = await tokens.patch(disconnectPatch(channel));
+      console.log('video account disconnected', channel, 'by', me);
+      return json(200, { account: accountView(next, channel, site) });
+    }
+  }
+  return json(404, { error: 'not_found' });
 }

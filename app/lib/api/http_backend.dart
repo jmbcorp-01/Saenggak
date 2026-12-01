@@ -534,4 +534,36 @@ class HttpBackend implements Backend {
     final j = _ok(await _send('PUT', 'admin/videos/settings', body: settings.toJson()));
     return VideoAutoSettings.fromJson(j['settings'] as Map<String, dynamic>);
   }
+
+  @override
+  Future<List<VideoAccount>> videoAccounts() async {
+    final j = _ok(await _send('GET', 'admin/videos/accounts'));
+    return (j['accounts'] as List).cast<Map<String, dynamic>>().map(VideoAccount.fromJson).toList();
+  }
+
+  VideoAccount _account(Map<String, dynamic> j) => VideoAccount.fromJson(j['account'] as Map<String, dynamic>);
+
+  @override
+  Future<VideoAccount> saveVideoApp(String channel, {required String clientId, required String clientSecret}) async =>
+      _account(
+        _ok(
+          await _send(
+            'PUT',
+            'admin/videos/accounts/$channel/app',
+            body: {'clientId': clientId, 'clientSecret': clientSecret},
+          ),
+        ),
+      );
+
+  @override
+  Future<Uri> startVideoConnect(String channel) async =>
+      Uri.parse(_ok(await _send('POST', 'admin/videos/accounts/$channel/start'))['url'] as String);
+
+  @override
+  Future<VideoAccount> finishVideoConnect(String channel, {required String code, required String state}) async =>
+      _account(_ok(await _send('POST', 'admin/videos/accounts/$channel/finish', body: {'code': code, 'state': state})));
+
+  @override
+  Future<VideoAccount> disconnectVideoAccount(String channel) async =>
+      _account(_ok(await _send('DELETE', 'admin/videos/accounts/$channel')));
 }

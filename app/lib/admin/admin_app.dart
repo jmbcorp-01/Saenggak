@@ -5,6 +5,7 @@ import '../api/cognito_auth.dart';
 import '../l10n/l10n.dart';
 import '../screens/auth_screen.dart';
 import '../theme/tokens.dart';
+import 'connect_return.dart';
 import 'console.dart';
 
 enum _Phase { checking, signIn, notAdmin, ready }
@@ -12,13 +13,16 @@ enum _Phase { checking, signIn, notAdmin, ready }
 /// The admin console's app: sign in, make sure the account is an admin,
 /// then the console. Without [auth] (the demo) it goes straight in.
 class AdminApp extends StatefulWidget {
-  const AdminApp({super.key, required this.backend, this.auth, this.signedIn = false});
+  const AdminApp({super.key, required this.backend, this.auth, this.signedIn = false, this.connect});
 
   final Backend backend;
   final CognitoAuth? auth;
 
   /// A saved session was restored.
   final bool signedIn;
+
+  /// Back from signing in as a video account; finished once the console opens.
+  final ConnectReturn? connect;
 
   @override
   State<AdminApp> createState() => _AdminAppState();
@@ -106,7 +110,12 @@ class _AdminAppState extends State<AdminApp> {
         ),
       ),
     ),
-    _Phase.ready => AdminConsole(backend: widget.backend, adminHandle: _handle, onSignOut: _signOut),
+    _Phase.ready => AdminConsole(
+      backend: widget.backend,
+      adminHandle: _handle,
+      onSignOut: _signOut,
+      connect: widget.connect,
+    ),
   };
 
   @override

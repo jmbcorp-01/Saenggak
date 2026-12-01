@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'admin/admin_app.dart';
+import 'admin/connect_return.dart';
 import 'api/cognito_auth.dart';
 import 'api/config.dart';
 import 'api/demo_backend.dart';
@@ -16,8 +17,10 @@ Future<void> main() async {
   await Appearance.instance.load();
   await AppLang.instance.load();
   final config = await ApiConfig.load();
+  // Back from signing in as a YouTube or TikTok account.
+  final connect = ConnectReturn.from(Uri.base);
   if (config.isDemo) {
-    runApp(AdminApp(backend: DemoBackend()));
+    runApp(AdminApp(backend: DemoBackend(), connect: connect));
     return;
   }
   final auth = CognitoAuth(config, store: const SecureTokenStore());
@@ -27,6 +30,7 @@ Future<void> main() async {
       backend: HttpBackend(baseUrl: config.apiUrl, auth: auth),
       auth: auth,
       signedIn: signedIn,
+      connect: connect,
     ),
   );
 }

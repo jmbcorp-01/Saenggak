@@ -24,6 +24,9 @@ export interface SocialTokens {
   tiktokClientKey?: string;
   tiktokClientSecret?: string;
   tiktokRefreshToken?: string;
+  /** The connected YouTube channel's title and TikTok display name, shown on the console. */
+  youtubeAccountName?: string;
+  tiktokAccountName?: string;
 }
 
 export const THREADS_API = 'https://graph.threads.net/v1.0';
@@ -161,6 +164,19 @@ export class TokenSecret {
       console.error('social tokens unreadable', e);
       return {};
     }
+  }
+
+  /**
+   * Changes some keys and keeps the rest. Unlike [read], a secret that can't
+   * be read stops it, so a passing error never wipes the other keys.
+   */
+  async patch(patch: Partial<SocialTokens>): Promise<SocialTokens> {
+    if (!this.secretId) throw new Error('no social tokens secret');
+    const out = await this.client.send(new GetSecretValueCommand({ SecretId: this.secretId }));
+    const parsed: unknown = JSON.parse(out.SecretString ?? '{}');
+    const next = { ...(parsed && typeof parsed === 'object' ? (parsed as SocialTokens) : {}), ...patch };
+    await this.write(next);
+    return next;
   }
 
   async write(tokens: SocialTokens): Promise<void> {
