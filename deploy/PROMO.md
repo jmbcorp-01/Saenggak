@@ -199,18 +199,17 @@ is skipped; the console shows which are connected.
 
 #### The YouTube app (Google Cloud)
 
-1. At console.cloud.google.com, create a project (e.g. *Saenggak*) and
-   enable **YouTube Data API v3**.
-2. **Google Auth Platform** (OAuth consent screen): type **External**, app
-   name 생각, support email; add the scopes `youtube.upload` and
-   `youtube.readonly`. Then **Publish app** (status *In production*). In
-   *Testing* status Google drops the refresh token after 7 days and uploads
-   stop. An unverified app shows a warning on sign-in; choose *Advanced → Go
-   to 생각* — that is fine for the owner's own channel.
-3. **Clients → Create client**, type **Web application**, and under
-   *Authorized redirect URIs* add exactly the address the console shows
-   (`https://saenggak.app/admin/connect/youtube`). Copy the client id and
-   secret into the console.
+1. Use the Google Cloud project made for Google sign-in (see SIGN_IN.md);
+   no new project is needed. Enable **YouTube Data API v3** in it.
+2. Leave the OAuth consent screen and the sign-in client as they are: the
+   screen is already published (*In production*), which keeps the refresh
+   token from expiring after 7 days. Don't add the YouTube scopes to it; the
+   console asks for them at sign-in, and an unverified-scope warning (*Advanced
+   → Go to 생각*) is fine for the owner's own channel.
+3. **Credentials → Create credentials → OAuth client ID**: a *new* client,
+   type **Web application**, and under *Authorized redirect URIs* add exactly
+   the address the console shows (`https://saenggak.app/admin/connect/youtube`).
+   Copy its client id and secret into the console.
 4. When signing in, pick the **channel** (brand account) the videos go to;
    the console shows its title so a wrong pick is easy to see.
 5. **Public uploads need Google's audit.** Videos uploaded through the API by
