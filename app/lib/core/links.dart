@@ -13,6 +13,9 @@ Uri siteUri(String page) {
   return kIsWeb ? Uri.base.resolve('/$page') : Uri.parse('$site/$page');
 }
 
+/// Saenggak's official YouTube channel.
+const youtubeChannelUrl = 'https://www.youtube.com/@saenggak-d2b';
+
 Future<void> openPage(String page) => launchUrl(siteUri(page), mode: LaunchMode.externalApplication);
 
 /// A link that opens one post in the app. On the web it is this site.

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/links.dart';
 import '../l10n/l10n.dart';
 import '../theme/tokens.dart';
 import '../widgets/app_qr.dart';
@@ -222,6 +223,33 @@ class StartScreen extends StatelessWidget {
                 ),
               ),
           ],
+        ),
+        _footer(),
+      ],
+    );
+  }
+
+  /// The terms, the privacy policy and the official YouTube channel.
+  Widget _footer() {
+    final style = TextButton.styleFrom(
+      foregroundColor: SgColors.muted,
+      textStyle: SgText.label(size: 13, weight: FontWeight.w400),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      minimumSize: const Size(0, 32),
+    );
+    return Wrap(
+      key: const Key('start-footer'),
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        TextButton(style: style, onPressed: () => openPage('terms.html'), child: Text(t('이용약관'))),
+        TextButton(style: style, onPressed: () => openPage('privacy.html'), child: Text(t('개인정보 처리방침'))),
+        TextButton.icon(
+          key: const Key('start-youtube'),
+          style: style,
+          onPressed: () => launchUrl(Uri.parse(youtubeChannelUrl), mode: LaunchMode.externalApplication),
+          icon: const Icon(Icons.smart_display, size: 18, color: Color(0xFFFF0000)),
+          label: const Text('YouTube'),
         ),
       ],
     );
