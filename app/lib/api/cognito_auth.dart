@@ -293,6 +293,9 @@ class AuthException implements Exception {
     'ExpiredCodeException' => t('인증 코드가 만료됐어요. 새 코드를 받아주세요.'),
     'InvalidPasswordException' => t('비밀번호는 10자 이상이고 대문자, 소문자, 숫자를 섞어야 해요.'),
     'InvalidParameterException' => t('이메일 형식을 확인해주세요.'),
+    // The server's sign-up check turned the address away (a throwaway mail service).
+    'UserLambdaValidationException' => t('이 이메일로는 가입할 수 없어요. 다른 이메일을 써주세요.'),
+    'CodeDeliveryFailureException' => t('인증 메일을 보내지 못했어요. 이메일 주소를 확인해주세요.'),
     'LimitExceededException' || 'TooManyRequestsException' => t('시도가 너무 많아요. 잠시 후 다시 해주세요.'),
     _ => t('로그인 중 문제가 생겼어요. 잠시 후 다시 해주세요.'),
   };

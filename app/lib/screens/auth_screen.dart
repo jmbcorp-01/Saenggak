@@ -2,8 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/cognito_auth.dart';
 import '../core/links.dart';
+import '../core/sign_up_rules.dart';
 import '../l10n/l10n.dart';
 import '../theme/tokens.dart';
+import '../widgets/field_label.dart';
 import '../widgets/social_buttons.dart';
 import '../widgets/symbol_mark.dart';
 import 'reset_password_screen.dart';
@@ -26,16 +28,21 @@ class AuthScreen extends StatefulWidget {
 class _AuthScreenState extends State<AuthScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
+  final _confirm = TextEditingController();
   final _code = TextEditingController();
   late bool _signUp = widget.signUp;
   bool _needsCode = false;
   bool _busy = false;
+
+  /// Set once they press the button, so empty fields are pointed out only then.
+  bool _tried = false;
   String? _error;
 
   @override
   void dispose() {
     _email.dispose();
     _password.dispose();
+    _confirm.dispose();
     _code.dispose();
     super.dispose();
   }
@@ -63,7 +70,38 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
-  Future<void> _submit() => _run(() async {
+  /// Checks the form before anything is sent, and says what is missing.
+  bool _formOk() {
+    setState(() {
+      _tried = true;
+      _error = null;
+    });
+    final email = _email.text.trim();
+    if (_needsCode) {
+      if (!RegExp(r'^\d{6}$').hasMatch(_code.text.trim())) {
+        setState(() => _error = t('메일로 받은 6자리 숫자를 입력해주세요.'));
+        return false;
+      }
+      return true;
+    }
+    if (_signUp) {
+      return emailProblem(email, submitting: true) == null &&
+          passwordProblem(_password.text, submitting: true) == null &&
+          confirmProblem(_password.text, _confirm.text, submitting: true) == null;
+    }
+    if (email.isEmpty || _password.text.isEmpty) {
+      setState(() => _error = t('이메일과 비밀번호를 입력해주세요.'));
+      return false;
+    }
+    return true;
+  }
+
+  Future<void> _submit() async {
+    if (_busy || !_formOk()) return;
+    await _go();
+  }
+
+  Future<void> _go() => _run(() async {
     final email = _email.text.trim();
     final password = _password.text;
     if (_needsCode) {
@@ -111,14 +149,21 @@ class _AuthScreenState extends State<AuthScreen> {
             ),
             const SizedBox(height: 28),
             if (!_needsCode && social.isNotEmpty) SocialButtons(providers: social, busy: _busy, onPressed: _social),
+            if (!_needsCode && _signUp) ...[const RequiredNote(), const SizedBox(height: 12)],
             if (!_needsCode) ...[
               TextField(
                 key: const Key('email'),
                 controller: _email,
                 keyboardType: TextInputType.emailAddress,
                 textInputAction: TextInputAction.next,
+                autocorrect: false,
                 autofillHints: const [AutofillHints.email],
-                decoration: _field(t('이메일')),
+                onChanged: (_) => setState(() {}),
+                decoration: _field(
+                  _signUp ? null : t('이메일'),
+                  label: _signUp ? fieldLabel(t('이메일')) : null,
+                  error: _signUp ? emailProblem(_email.text, submitting: _tried) : null,
+                ),
               ),
               const SizedBox(height: 12),
               TextField(
@@ -126,15 +171,39 @@ class _AuthScreenState extends State<AuthScreen> {
                 controller: _password,
                 obscureText: true,
                 autofillHints: [_signUp ? AutofillHints.newPassword : AutofillHints.password],
-                decoration: _field(_signUp ? t('비밀번호 (10자 이상)') : t('비밀번호')),
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) => _submit(),
+                onChanged: (_) => setState(() {}),
+                decoration: _field(
+                  _signUp ? null : t('비밀번호'),
+                  label: _signUp ? fieldLabel(t('비밀번호')) : null,
+                  helper: _signUp ? t('10자 이상, 영문 대문자·소문자·숫자를 섞어 주세요.') : null,
+                  error: _signUp ? passwordProblem(_password.text, submitting: _tried) : null,
+                ),
+                textInputAction: _signUp ? TextInputAction.next : TextInputAction.done,
+                onSubmitted: _signUp ? null : (_) => _submit(),
               ),
+              if (_signUp) ...[
+                const SizedBox(height: 12),
+                TextField(
+                  key: const Key('password-confirm'),
+                  controller: _confirm,
+                  obscureText: true,
+                  autofillHints: const [AutofillHints.newPassword],
+                  onChanged: (_) => setState(() {}),
+                  decoration: _field(
+                    null,
+                    label: fieldLabel(t('비밀번호 확인')),
+                    error: confirmProblem(_password.text, _confirm.text, submitting: _tried),
+                  ),
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _submit(),
+                ),
+              ],
             ] else
               TextField(
                 key: const Key('code'),
                 controller: _code,
                 keyboardType: TextInputType.number,
+                maxLength: 6,
                 autofillHints: const [AutofillHints.oneTimeCode],
                 decoration: _field(t('인증 코드')),
                 onSubmitted: (_) => _submit(),
@@ -186,7 +255,15 @@ class _AuthScreenState extends State<AuthScreen> {
             const SizedBox(height: 8),
             if (_needsCode)
               TextButton(
-                onPressed: _busy ? null : () => _run(() => widget.auth.resendCode(_email.text.trim())),
+                onPressed: _busy
+                    ? null
+                    : () {
+                        final messenger = ScaffoldMessenger.maybeOf(context);
+                        _run(() async {
+                          await widget.auth.resendCode(_email.text.trim());
+                          messenger?.showSnackBar(SnackBar(content: Text(t('새 코드를 보냈어요.'))));
+                        });
+                      },
                 style: TextButton.styleFrom(foregroundColor: SgColors.muted),
                 child: Text(t('코드 다시 받기')),
               )
@@ -194,6 +271,7 @@ class _AuthScreenState extends State<AuthScreen> {
               TextButton(
                 onPressed: () => setState(() {
                   _signUp = !_signUp;
+                  _tried = false;
                   _error = null;
                 }),
                 style: TextButton.styleFrom(foregroundColor: SgColors.accentText),
@@ -217,8 +295,13 @@ class _AuthScreenState extends State<AuthScreen> {
     );
   }
 
-  InputDecoration _field(String label) => InputDecoration(
-    labelText: label,
+  InputDecoration _field(String? text, {Widget? label, String? helper, String? error}) => InputDecoration(
+    labelText: text,
+    label: label,
+    helperText: helper,
+    helperMaxLines: 2,
+    errorText: error,
+    errorMaxLines: 2,
     border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
     enabledBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(10),

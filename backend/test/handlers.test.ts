@@ -200,6 +200,25 @@ describe('profile and follow', () => {
     expect(parse(await api(event('GET /me', { sub: U2 }))).status).toBe(404);
   });
 
+  it('says which part of a profile is wrong', async () => {
+    const { write } = setup();
+    const put = async (body: Record<string, unknown>) =>
+      parse(await write(event('PUT /me', { sub: U2, body: JSON.stringify({ displayName: 'Name', bio: '', locale: 'ko', timeZone: 'Asia/Seoul', ...body }) })));
+    for (const handle of ['한글아이디', 'abc한', 'ㅎㅎㅎ', 'ab', 'a b c', 'a-b-c', 'abc!', 'a'.repeat(21), '', 42]) {
+      expect(await put({ handle }), String(handle)).toEqual({ status: 400, body: { error: 'invalid_handle' } });
+    }
+    expect(await put({ handle: 'fine_1', displayName: '  ' })).toEqual({ status: 400, body: { error: 'invalid_name' } });
+    expect(await put({ handle: 'fine_1', displayName: '가'.repeat(31) })).toEqual({ status: 400, body: { error: 'invalid_name' } });
+    for (const displayName of ['a\u200Bb', '\u3164\u3164', 'ab\u202E', '@admin', '＠admin', '!!!!', '....', '★☆']) {
+      expect(await put({ handle: 'fine_1', displayName }), JSON.stringify(displayName)).toEqual({ status: 400, body: { error: 'invalid_name' } });
+    }
+    for (const displayName of ['★지노★', 'Jin!', '👨\u200D👩\u200D👧', '🌙', 'a@b', '3']) {
+      expect((await put({ handle: 'fine_1', displayName })).status, JSON.stringify(displayName)).toBe(200);
+    }
+    expect(await put({ handle: 'fine_1', bio: 'x'.repeat(161) })).toEqual({ status: 400, body: { error: 'bio_too_long' } });
+    expect((await put({ handle: '  Fine_1  ', displayName: '가'.repeat(30) })).body).toMatchObject({ handle: 'fine_1' });
+  });
+
   it('blocks an abusive bio', async () => {
     const { write } = setup();
     const body = JSON.stringify({ handle: 'abc', displayName: 'Name', bio: 'BAD', locale: 'en', timeZone: 'Asia/Seoul' });
