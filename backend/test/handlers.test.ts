@@ -209,6 +209,12 @@ describe('profile and follow', () => {
     }
     expect(await put({ handle: 'fine_1', displayName: '  ' })).toEqual({ status: 400, body: { error: 'invalid_name' } });
     expect(await put({ handle: 'fine_1', displayName: '가'.repeat(31) })).toEqual({ status: 400, body: { error: 'invalid_name' } });
+    for (const displayName of ['a\u200Bb', '\u3164\u3164', 'ab\u202E', '@admin', '＠admin', '!!!!', '....', '★☆']) {
+      expect(await put({ handle: 'fine_1', displayName }), JSON.stringify(displayName)).toEqual({ status: 400, body: { error: 'invalid_name' } });
+    }
+    for (const displayName of ['★지노★', 'Jin!', '👨\u200D👩\u200D👧', '🌙', 'a@b', '3']) {
+      expect((await put({ handle: 'fine_1', displayName })).status, JSON.stringify(displayName)).toBe(200);
+    }
     expect(await put({ handle: 'fine_1', bio: 'x'.repeat(161) })).toEqual({ status: 400, body: { error: 'bio_too_long' } });
     expect((await put({ handle: '  Fine_1  ', displayName: '가'.repeat(30) })).body).toMatchObject({ handle: 'fine_1' });
   });

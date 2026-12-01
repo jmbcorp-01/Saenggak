@@ -50,6 +50,19 @@ void main() {
     expect(confirmProblem('Abcdefghi1', '', submitting: true), '비밀번호를 한 번 더 입력해주세요.');
   });
 
+  test('name: invisible characters, a leading @ and only symbols are refused', () {
+    expect(nameProblem('a\u200Bb'), contains('보이지 않는'));
+    expect(nameProblem('\u3164\u3164'), contains('보이지 않는'));
+    expect(nameProblem('@admin'), contains('@'));
+    expect(nameProblem('!!!!'), contains('특수문자만'));
+    expect(nameProblem('★☆'), contains('특수문자만'));
+    for (final ok in ['★지노★', 'Jin!', '👨\u200D👩\u200D👧', '🌙', 'a@b', '새사람']) {
+      expect(nameProblem(ok, submitting: true), isNull, reason: ok);
+    }
+    AppLang.instance.value = 'en';
+    expect(nameProblem('@admin'), "Names can't start with @. Only usernames have an @.");
+  });
+
   test('email', () {
     expect(emailProblem('', submitting: true), '이메일을 입력해주세요.');
     expect(emailProblem('me@', submitting: true), startsWith('이메일 형식을'));

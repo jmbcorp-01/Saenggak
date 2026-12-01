@@ -40,8 +40,21 @@ String? nameProblem(String raw, {bool submitting = false}) {
   final value = raw.trim();
   if (value.isEmpty) return submitting ? t('닉네임을 입력해주세요.') : null;
   if (value.runes.length > nameMax) return t('닉네임은 30자까지 쓸 수 있어요.');
+  if (_invisible.hasMatch(value)) return t('닉네임에 눈에 보이지 않는 문자가 들어 있어요. 지우고 다시 써주세요.');
+  if (value.startsWith('@') || value.startsWith('＠')) return t('닉네임은 @로 시작할 수 없어요. @는 아이디에만 붙어요.');
+  if (!_visibleWord.hasMatch(value)) return t('닉네임에 글자나 숫자를 하나 이상 넣어주세요. 특수문자만으로는 만들 수 없어요.');
   return null;
 }
+
+/// Characters that take no space or show as blank: control and format
+/// characters (zero-width spaces, direction marks) and the Hangul fillers,
+/// but not the joiner that holds emoji like 👨‍👩‍👧 together.
+final _invisible = RegExp(r'(?!\u200D)[\p{Cc}\p{Cf}\u115F\u1160\u3164\uFFA0\u2800]', unicode: true);
+
+/// A letter, a number or an emoji: anything more than punctuation and symbols.
+// The analyzer does not know this property, but the Dart VM and browsers do.
+// ignore: valid_regexps
+final _visibleWord = RegExp(r'[\p{L}\p{N}\p{Extended_Pictographic}]', unicode: true);
 
 /// What is wrong with [raw] as an email address, or null when it is fine.
 String? emailProblem(String raw, {bool submitting = false}) {

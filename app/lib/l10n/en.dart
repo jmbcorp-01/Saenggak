@@ -777,4 +777,7 @@ const english = <String, String>{
   '영문 소문자, 숫자, _ 로 3~20자. 대문자는 소문자로 저장돼요.': "3 to 20 lowercase letters, numbers or _. Capitals are saved in lowercase.",
   '소개': "Bio",
   '초대 코드': "Invite code",
+  '닉네임에 눈에 보이지 않는 문자가 들어 있어요. 지우고 다시 써주세요.': "Your name has an invisible character in it. Delete it and try again.",
+  '닉네임은 @로 시작할 수 없어요. @는 아이디에만 붙어요.': "Names can't start with @. Only usernames have an @.",
+  '닉네임에 글자나 숫자를 하나 이상 넣어주세요. 특수문자만으로는 만들 수 없어요.': "Add at least one letter or number. A name can't be only symbols.",
 };
