@@ -536,6 +536,12 @@ class HttpBackend implements Backend {
   }
 
   @override
+  Future<List<String>> publishVideoNow(String id, {String? caption}) async {
+    final j = _ok(await _send('POST', 'admin/videos/$id/publish', body: {'caption': ?caption}));
+    return (j['channels'] as List).cast<String>();
+  }
+
+  @override
   Future<List<VideoAccount>> videoAccounts() async {
     final j = _ok(await _send('GET', 'admin/videos/accounts'));
     return (j['accounts'] as List).cast<Map<String, dynamic>>().map(VideoAccount.fromJson).toList();

@@ -1034,6 +1034,16 @@ class DemoBackend implements Backend {
       );
 
   @override
+  Future<List<String>> publishVideoNow(String id, {String? caption}) async {
+    final targets = _videoSettings.channels
+        .where((c) => videoAccountChannels.contains(c) && _accounts[c]!.connected)
+        .toList();
+    if (targets.isEmpty) throw const ApiException(409, 'no_channel');
+    await decideVideo(id, approve: true, caption: caption, at: _clock());
+    return targets;
+  }
+
+  @override
   Future<List<VideoAccount>> videoAccounts() async => [for (final c in videoAccountChannels) _accounts[c]!];
 
   @override

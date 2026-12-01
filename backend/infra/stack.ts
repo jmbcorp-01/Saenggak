@@ -412,6 +412,7 @@ export class SaenggakStack extends Stack {
       ['/admin/videos/settings', M.PUT, adminIntegration],
       ['/admin/videos/{id}/decision', M.POST, adminIntegration],
       ['/admin/videos/{id}/mark', M.POST, adminIntegration],
+      ['/admin/videos/{id}/publish', M.POST, adminIntegration],
       ['/admin/videos/accounts', M.GET, adminIntegration],
       ['/admin/videos/accounts/{channel}', M.DELETE, adminIntegration],
       ['/admin/videos/accounts/{channel}/app', M.PUT, adminIntegration],
@@ -622,6 +623,9 @@ export class SaenggakStack extends Stack {
       }),
     });
     promoAgent.grantInvoke(renderRole);
+    // 지금 올리기 on the console starts the publish job at once.
+    promoAgent.grantInvoke(admin);
+    admin.addEnvironment('PROMO_AGENT_FN', promoAgent.functionName);
     photos.grantPut(renderRole, 'photos/promo/videos/*');
     renderRole.addToPolicy(
       new iam.PolicyStatement({ actions: ['cloudformation:DescribeStacks'], resources: [this.stackId] }),

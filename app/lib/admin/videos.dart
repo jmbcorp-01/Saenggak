@@ -291,6 +291,42 @@ class _VideoCardState extends State<_VideoCard> {
     await _approve(at: DateTime(day.year, day.month, day.day, time.hour, time.minute));
   }
 
+  /// Approves for this moment; the server starts posting at once.
+  Future<void> _publishNow() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(t('지금 올릴까요?')),
+        content: Text(t('설정의 올릴 곳 중 연결된 계정에 바로 올려요. 몇 분 안에 올라가요.')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(t('취소'))),
+          FilledButton(
+            key: const Key('video-publish-confirm'),
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(t('지금 올리기')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final channels = await AdminScope.of(context).backend.publishVideoNow(widget.video.id, caption: _captionText);
+      if (!mounted) return;
+      toast(context, t('올리는 중이에요: {0}. 몇 분 뒤 예약 탭에서 확인해 주세요.', [channels.map(videoChannelName).join(', ')]));
+      await widget.onChanged();
+    } catch (e) {
+      if (mounted) {
+        toast(
+          context,
+          e is ApiException && e.code == 'no_channel' ? t('올릴 곳에 연결된 계정이 없어요. 설정과 계정 연결을 확인해 주세요.') : failure(e),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _skip() =>
       _run(() => AdminScope.of(context).backend.decideVideo(widget.video.id, approve: false), t('건너뛰었어요.'));
 
@@ -370,6 +406,11 @@ class _VideoCardState extends State<_VideoCard> {
             if (review) ...[
               TextButton(key: const Key('video-skip'), onPressed: _busy ? null : _skip, child: Text(t('건너뛰기'))),
               TextButton(onPressed: _busy ? null : () => _mark('posted'), child: Text(t('직접 올렸어요'))),
+              OutlinedButton(
+                key: const Key('video-publish-now'),
+                onPressed: _busy ? null : _publishNow,
+                child: Text(t('지금 올리기')),
+              ),
               OutlinedButton(onPressed: _busy ? null : _approveAt, child: Text(t('시간 정해 승인'))),
               FilledButton(
                 key: const Key('video-approve'),
@@ -380,6 +421,8 @@ class _VideoCardState extends State<_VideoCard> {
             ],
             if (v.status == 'approved' || v.status == 'failed')
               TextButton(onPressed: _busy ? null : () => _mark('posted'), child: Text(t('직접 올렸어요'))),
+            if (v.status == 'approved' || v.status == 'failed')
+              OutlinedButton(onPressed: _busy ? null : _publishNow, child: Text(t('지금 올리기'))),
             if (v.status == 'approved' || v.status == 'failed' || v.status == 'skipped')
               TextButton(
                 key: const Key('video-back'),

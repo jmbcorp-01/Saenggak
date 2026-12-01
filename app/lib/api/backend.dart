@@ -214,6 +214,9 @@ abstract class Backend {
   Future<void> markVideo(String id, String status);
   Future<VideoAutoSettings> saveVideoSettings(VideoAutoSettings settings);
 
+  /// Approves for now and starts posting; returns where it goes.
+  Future<List<String>> publishVideoNow(String id, {String? caption});
+
   /// YouTube and TikTok: whether each app is saved and signed in.
   Future<List<VideoAccount>> videoAccounts();
 

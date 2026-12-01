@@ -817,4 +817,10 @@ const english = <String, String>{
   '닉네임에 눈에 보이지 않는 문자가 들어 있어요. 지우고 다시 써주세요.': "Your name has an invisible character in it. Delete it and try again.",
   '닉네임은 @로 시작할 수 없어요. @는 아이디에만 붙어요.': "Names can't start with @. Only usernames have an @.",
   '닉네임에 글자나 숫자를 하나 이상 넣어주세요. 특수문자만으로는 만들 수 없어요.': "Add at least one letter or number. A name can't be only symbols.",
+  '지금 올릴까요?': 'Post it now?',
+  '설정의 올릴 곳 중 연결된 계정에 바로 올려요. 몇 분 안에 올라가요.':
+      'It goes straight to the connected accounts chosen in Settings, within a few minutes.',
+  '지금 올리기': 'Post now',
+  '올리는 중이에요: {0}. 몇 분 뒤 예약 탭에서 확인해 주세요.': 'Posting to {0}. Check the Scheduled tab in a few minutes.',
+  '올릴 곳에 연결된 계정이 없어요. 설정과 계정 연결을 확인해 주세요.': 'None of the chosen accounts is connected. Check Settings and Accounts.',
 };
