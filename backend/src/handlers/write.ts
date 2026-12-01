@@ -3,13 +3,13 @@ import { savePhoto, type PhotoDeps } from '../posts/photo.js';
 import { editPost, publishPost, WRITES_PER_HOUR, type EditResult, type PublishDeps } from '../posts/publish.js';
 import { DAYS_TO_FOLLOW } from '../rules/follow.js';
 import { needsHumanCheck } from '../rules/risk.js';
+import { normalizeHandle, profileProblem } from '../rules/signUp.js';
 import { ClaudeContentFilter } from '../services/contentFilter.js';
 import { TitanEmbedder } from '../services/embedder.js';
 import { photoUrl, RekognitionPhotoChecker, S3PhotoStore } from '../services/photos.js';
 import { AuroraRepository } from '../services/repository.js';
 import { isUuid, json, parseBody, safely, userId, validTimeZone, type Event } from './http.js';
 
-const HANDLE = /^[a-z0-9_]{3,20}$/;
 
 /**
  * Every route that calls the content filter:
@@ -86,14 +86,13 @@ export const writeHandler = (deps: WriteDeps) =>
 async function saveProfile({ repo, filter }: PublishDeps, event: Event) {
   const me = userId(event);
   const b = parseBody(event);
-  const handle = typeof b?.handle === 'string' ? b.handle.trim().toLowerCase() : '';
+  const handle = normalizeHandle(b?.handle);
   const displayName = typeof b?.displayName === 'string' ? b.displayName.trim() : '';
   const bio = typeof b?.bio === 'string' ? b.bio.trim() : '';
   const locale = isLang(b?.locale) ? b.locale : 'en';
   const timeZone = typeof b?.timeZone === 'string' && validTimeZone(b.timeZone) ? b.timeZone : 'Asia/Seoul';
-  if (!HANDLE.test(handle) || displayName.length === 0 || [...displayName].length > 30 || [...bio].length > 160) {
-    return json(400, { error: 'bad_request' });
-  }
+  const problem = profileProblem({ handle, displayName, bio });
+  if (problem) return json(400, { error: problem });
 
   const current = await repo.profile(me, me);
   const textChanged = !current || current.displayName !== displayName || current.bio !== bio || current.handle !== handle;
