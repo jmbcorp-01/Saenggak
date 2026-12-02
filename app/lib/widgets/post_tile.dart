@@ -7,7 +7,7 @@ import '../models/post.dart';
 import '../theme/tokens.dart';
 import 'avatar.dart';
 import 'pressable.dart';
-import 'post_body.dart';
+import 'paged_post_body.dart';
 
 export 'avatar.dart';
 
@@ -266,7 +266,7 @@ class _PostTileState extends State<PostTile> {
                         duration: SgMotion.medium,
                         layoutBuilder: (current, previous) =>
                             Stack(alignment: Alignment.topLeft, children: [...previous, ?current]),
-                        child: PostBody(
+                        child: PagedPostBody(
                           translated ? post.translation! : post.body,
                           key: ValueKey(translated),
                           style: SgText.body,

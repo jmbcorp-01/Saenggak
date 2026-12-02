@@ -2,6 +2,10 @@
 ///
 /// A value written as `one|other` picks by whether the first argument is 1.
 const english = <String, String>{
+  '{0}장 중 {1}장': "Page {1} of {0}",
+  '이전 장': "Previous page",
+  '다음 장': "Next page",
+  '글이 길어서 카드 {0}장으로 나눠 함께 공유돼요. 옆으로 밀어 확인해 보세요.': "This thought is long, so it's shared as {0} cards together. Swipe to see each one.",
   ' · 수정됨': " · Edited",
   ' 명': " people",
   ' 받은 공감': " relates",
