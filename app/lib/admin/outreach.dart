@@ -1273,7 +1273,7 @@ class _SearchKeysDialogState extends State<SearchKeysDialog> {
                       title: t('네이버'),
                       on: k.naver,
                       how: t(
-                        'developers.naver.com → Application → 애플리케이션 등록에서 사용 API를 "검색"으로 고르고, 환경은 WEB 설정에 https://saenggak.app 을 넣으세요. 만든 뒤 보이는 Client ID와 Client Secret을 붙여 넣으세요.',
+                        '네이버 클라우드 플랫폼 콘솔 → NAVER API HUB → Application 등록에서 NAVER 검색의 "카페"를 고르세요. 만든 뒤 [인증 정보]의 Client ID와 Client Secret을 붙여 넣으세요. (네이버 개발자센터 검색 키는 2026년 7월부터 새로 받을 수 없어요.)',
                       ),
                       fields: [
                         TextField(

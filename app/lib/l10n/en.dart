@@ -702,7 +702,7 @@ const english = <String, String>{
   'Client ID와 Client Secret을 둘 다 넣어 주세요.': "Enter both the Client ID and the Client Secret.",
   '키를 넣으면 "모이는 곳 찾기"가 실제 유튜브 채널과 네이버 카페를 구독자·글 수와 함께 찾아요. 저장한 키는 다시 보이지 않아요.': "With keys, \"Find places\" finds real YouTube channels and Naver cafes with their subscriber and post counts. Saved keys are never shown again.",
   'Google Cloud 콘솔 → API 및 서비스 → 라이브러리에서 YouTube Data API v3를 사용 설정하고, 사용자 인증 정보 → 사용자 인증 정보 만들기 → API 키를 만들어 붙여 넣으세요.': "In the Google Cloud console, enable YouTube Data API v3 under APIs & Services → Library, then make one under Credentials → Create credentials → API key and paste it here.",
-  'developers.naver.com → Application → 애플리케이션 등록에서 사용 API를 "검색"으로 고르고, 환경은 WEB 설정에 https://saenggak.app 을 넣으세요. 만든 뒤 보이는 Client ID와 Client Secret을 붙여 넣으세요.': "At developers.naver.com → Application → Register, pick the \"Search\" API and add https://saenggak.app as a WEB environment, then paste the Client ID and Client Secret it shows.",
+  '네이버 클라우드 플랫폼 콘솔 → NAVER API HUB → Application 등록에서 NAVER 검색의 "카페"를 고르세요. 만든 뒤 [인증 정보]의 Client ID와 Client Secret을 붙여 넣으세요. (네이버 개발자센터 검색 키는 2026년 7월부터 새로 받을 수 없어요.)': "In the Naver Cloud Platform console → NAVER API HUB → Register Application, pick \"Cafe\" under NAVER Search, then paste the Client ID and Client Secret from [Credentials]. (Naver Developers stopped issuing search keys in July 2026.)",
   'Claude 제안과 함께 {0}으로 찾아요.': "Searches with Claude and {0}.",
   '아직 찾은 곳이 없어요. "모이는 곳 찾기"를 눌러 보세요.': "No places yet. Tap \"Find where they gather\".",
   'Claude 제안 · 직접 확인 필요': "Suggested by Claude · check it yourself",
