@@ -79,7 +79,7 @@ describe('video account sign-in', () => {
     expect(authorizeUrl({}, 'youtube', SITE, ADMIN, NOW)).toBeNull();
 
     const r = new URL(authorizeUrl(th, 'threads', SITE, ADMIN, NOW)!);
-    expect(r.origin + r.pathname).toBe('https://threads.net/oauth/authorize');
+    expect(r.origin + r.pathname).toBe('https://www.threads.com/oauth/authorize');
     expect(r.searchParams.get('scope')).toBe('threads_basic,threads_content_publish');
     expect(r.searchParams.get('redirect_uri')).toBe('https://saenggak.app/admin/connect/threads');
     const i = new URL(authorizeUrl(ig, 'instagram', SITE, ADMIN, NOW)!);
