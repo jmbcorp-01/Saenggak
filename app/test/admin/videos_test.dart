@@ -66,7 +66,7 @@ void main() {
     expect((await backend.promoVideos('done')).items.map((v) => v.status), containsAll(['skipped', 'posted']));
     await tester.tap(find.text('지난 것'));
     await tester.pumpAndSettle();
-    expect(find.text('올린 곳: 유튜브 쇼츠, 인스타그램 릴스'), findsOneWidget);
+    expect(find.text('올린 곳: 유튜브 쇼츠, 인스타그램 릴스, 틱톡'), findsOneWidget);
     await tester.ensureVisible(find.byKey(const Key('video-back')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('video-back')));
@@ -202,5 +202,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('올리는 중이에요: 유튜브 쇼츠. 몇 분 뒤 예약 탭에서 확인해 주세요.'), findsOneWidget);
     expect((await backend.promoVideos('scheduled')).items.single.id, 'vid-1');
+  });
+
+  testWidgets('asks TikTok where a posted video is', (tester) async {
+    await openConsole(tester, DemoBackend());
+    await go(tester, 'videos');
+    await tester.tap(find.text('지난 것'));
+    await tester.pumpAndSettle();
+    final button = find.byKey(const Key('video-tiktok-status'));
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.text('틱톡: 알림을 보냈어요. 틱톡 앱 알림에서 눌러 게시해 주세요.'), findsOneWidget);
   });
 }

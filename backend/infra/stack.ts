@@ -417,6 +417,7 @@ export class SaenggakStack extends Stack {
       ['/admin/videos/{id}/decision', M.POST, adminIntegration],
       ['/admin/videos/{id}/mark', M.POST, adminIntegration],
       ['/admin/videos/{id}/publish', M.POST, adminIntegration],
+      ['/admin/videos/{id}/tiktok', M.GET, adminIntegration],
       ['/admin/videos/accounts', M.GET, adminIntegration],
       ['/admin/videos/accounts/{channel}', M.DELETE, adminIntegration],
       ['/admin/videos/accounts/{channel}/app', M.PUT, adminIntegration],

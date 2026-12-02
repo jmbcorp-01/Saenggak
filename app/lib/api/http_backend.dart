@@ -582,6 +582,12 @@ class HttpBackend implements Backend {
   }
 
   @override
+  Future<({String status, String? failReason})> tiktokVideoStatus(String id) async {
+    final j = _ok(await _send('GET', 'admin/videos/$id/tiktok'));
+    return (status: j['status'] as String, failReason: j['failReason'] as String?);
+  }
+
+  @override
   Future<List<VideoAccount>> videoAccounts() async {
     final j = _ok(await _send('GET', 'admin/videos/accounts'));
     return (j['accounts'] as List).cast<Map<String, dynamic>>().map(VideoAccount.fromJson).toList();

@@ -211,23 +211,35 @@ export class TikTokInboxPublisher implements VideoPublisher {
   private async waitForInbox(token: string, publishId: string): Promise<void> {
     for (let i = 0; i < TIKTOK_STATUS_CHECKS; i++) {
       await this.sleep(TIKTOK_STATUS_WAIT_MS);
-      const res = await this.fetchFn(`${TIKTOK_API}/post/publish/status/fetch/`, {
-        method: 'POST',
-        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json; charset=UTF-8' },
-        body: JSON.stringify({ publish_id: publishId }),
-        signal: AbortSignal.timeout(15_000),
-      });
-      const body = await jsonOf(res);
-      const err = body.error as { code?: string; message?: string } | undefined;
-      if (!res.ok || (err?.code && err.code !== 'ok')) {
-        throw new Error(`${res.status} tiktok status ${err?.code ?? ''} ${err?.message ?? ''}`.trim());
-      }
-      const d = (body.data ?? {}) as { status?: string; fail_reason?: string };
-      if (d.status === 'FAILED') throw new Error(`tiktok processing failed: ${d.fail_reason ?? 'unknown'}`);
+      const d = await this.fetchStatus(token, publishId);
+      if (d.status === 'FAILED') throw new Error(`tiktok processing failed: ${d.failReason ?? 'unknown'}`);
       if (d.status === 'SEND_TO_USER_INBOX' || d.status === 'PUBLISH_COMPLETE') return;
     }
   }
+
+  private async fetchStatus(token: string, publishId: string): Promise<TikTokPostStatus> {
+    const res = await this.fetchFn(`${TIKTOK_API}/post/publish/status/fetch/`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json; charset=UTF-8' },
+      body: JSON.stringify({ publish_id: publishId }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    const body = await jsonOf(res);
+    const err = body.error as { code?: string; message?: string } | undefined;
+    if (!res.ok || (err?.code && err.code !== 'ok')) {
+      throw new Error(`${res.status} tiktok status ${err?.code ?? ''} ${err?.message ?? ''}`.trim());
+    }
+    const d = (body.data ?? {}) as { status?: string; fail_reason?: string };
+    return { status: d.status ?? 'UNKNOWN', ...(d.fail_reason ? { failReason: d.fail_reason } : {}) };
+  }
+
+  /** Asks TikTok where an earlier upload is now: processing, in the inbox, posted or failed. */
+  async postStatus(publishId: string): Promise<TikTokPostStatus> {
+    return this.fetchStatus(await this.accessToken(), publishId);
+  }
 }
+
+export type TikTokPostStatus = { status: string; failReason?: string };
 
 /** The video accounts that have their keys. */
 export function videoPublishersFrom(
