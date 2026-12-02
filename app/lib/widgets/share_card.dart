@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../core/post_pages.dart';
 import '../l10n/l10n.dart';
 import '../theme/tokens.dart';
 import 'symbol_mark.dart';
@@ -43,9 +44,17 @@ class ShareCard extends StatelessWidget {
     this.similarPeople = 0,
     this.lang = 'ko',
     this.format = ShareCardFormat.square,
+    this.page = 1,
+    this.pageCount = 1,
   });
 
+  /// The words on this card: the whole post, or one page of a long one.
   final String body;
+
+  /// Which card this is, from 1, when a long post is shared as [pageCount]
+  /// cards. A "1/2" mark shows in the corner then.
+  final int page;
+  final int pageCount;
   final Duration typingTime;
   final ShareCardFormat format;
 
@@ -81,7 +90,9 @@ class ShareCard extends StatelessWidget {
           final story = format == ShareCardFormat.story;
           return Container(
             color: _paper,
-            padding: EdgeInsets.fromLTRB(30 * u, (story ? 96 : 30) * u, 30 * u, (story ? 110 : 26) * u),
+            // The top keeps the same room as the sides and more, so the mark
+            // never looks pressed against the edge.
+            padding: EdgeInsets.fromLTRB(30 * u, (story ? 104 : 44) * u, 30 * u, (story ? 110 : 26) * u),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -99,24 +110,56 @@ class ShareCard extends StatelessWidget {
                         letterSpacing: -0.4,
                       ),
                     ),
+                    if (pageCount > 1) ...[
+                      const Spacer(),
+                      Text(
+                        '$page/$pageCount',
+                        key: const Key('share-card-page'),
+                        style: TextStyle(
+                          fontFamily: SgFonts.mono,
+                          fontSize: 13 * u,
+                          fontWeight: FontWeight.w500,
+                          color: _muted,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
+                SizedBox(height: 18 * u),
                 Expanded(
-                  child: Center(
-                    child: Text(
-                      body,
-                      key: const Key('share-card-body'),
-                      textAlign: TextAlign.left,
-                      style: TextStyle(
-                        fontFamily: SgFonts.sans,
-                        fontFamilyFallback: SgFonts.sansFallback,
-                        fontSize: (body.characters.length > 120 ? 16 : 19) * u,
-                        height: 1.7,
-                        color: _ink,
+                  // The words keep their width and shrink to fit, so a long
+                  // thought never runs into the lines under it.
+                  child: LayoutBuilder(
+                    builder: (context, area) => Center(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: SizedBox(
+                          width: area.maxWidth,
+                          child: Text(
+                            body,
+                            key: const Key('share-card-body'),
+                            textAlign: TextAlign.left,
+                            style: TextStyle(
+                              fontFamily: SgFonts.sans,
+                              fontFamilyFallback: SgFonts.sansFallback,
+                              fontSize: (body.characters.length > 80 ? 17 : 19) * u,
+                              height: 1.7,
+                              color: _ink,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
+                SizedBox(height: 14 * u),
+                if (page < pageCount) ...[
+                  Text(
+                    ko ? '다음 장에 이어져요 →' : 'Continued on the next card →',
+                    style: TextStyle(fontFamily: SgFonts.sans, fontSize: 12.5 * u, color: _accent),
+                  ),
+                  SizedBox(height: 6 * u),
+                ],
                 if (similarPeople >= 3) ...[
                   Text(
                     ko ? '비슷한 생각을 한 사람 $similarPeople명' : '$similarPeople others had a similar thought',
@@ -156,14 +199,22 @@ Future<Uint8List> captureCard(GlobalKey key, {double pixels = 1080}) async {
   return data!.buffer.asUint8List();
 }
 
-/// Opens the device's share sheet with the card and a line of text. Where
-/// there is no share sheet, the text is copied instead. Returns false then.
-Future<bool> shareCard(BuildContext context, Uint8List png, String text) async {
+/// Opens the device's share sheet with the cards, in order, and a line of
+/// text. Where there is no share sheet, the text is copied instead. Returns
+/// false then.
+Future<bool> shareCard(BuildContext context, List<Uint8List> pngs, String text) async {
   final box = context.findRenderObject() as RenderBox?;
   try {
     final result = await SharePlus.instance.share(
       ShareParams(
-        files: [XFile.fromData(png, mimeType: 'image/png', name: 'saenggak.png')],
+        files: [
+          for (var i = 0; i < pngs.length; i++)
+            XFile.fromData(
+              pngs[i],
+              mimeType: 'image/png',
+              name: pngs.length == 1 ? 'saenggak.png' : 'saenggak-${i + 1}.png',
+            ),
+        ],
         text: text,
         sharePositionOrigin: box == null ? null : box.localToGlobal(Offset.zero) & box.size,
       ),
@@ -201,7 +252,10 @@ class ShareCardSheet extends StatefulWidget {
 }
 
 class _ShareCardSheetState extends State<ShareCardSheet> {
-  final _card = GlobalKey();
+  /// A long post is shared as two cards; short ones as one.
+  late final List<String> _pages = PostPages.split(widget.body);
+  late final _cards = [for (final _ in _pages) GlobalKey()];
+  int _page = 0;
   bool _withName = true;
   ShareCardFormat _format = ShareCardFormat.story;
   bool _busy = false;
@@ -210,11 +264,11 @@ class _ShareCardSheetState extends State<ShareCardSheet> {
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
     try {
-      final png = await captureCard(_card);
+      final pngs = [for (final card in _cards) await captureCard(card)];
       final url = await widget.inviteUrl;
       final text = t('생각에서 직접 쓴 생각이에요. {0}', [url ?? 'https://saenggak.app']);
       if (!buttonContext.mounted) return;
-      final shared = await shareCard(buttonContext, png, text);
+      final shared = await shareCard(buttonContext, pngs, text);
       if (!shared) messenger.showSnackBar(SnackBar(content: Text(t('공유할 수 없어 초대 링크를 복사했어요.'))));
     } catch (_) {
       messenger.showSnackBar(SnackBar(content: Text(t('카드를 만들지 못했어요. 다시 시도해주세요.'))));
@@ -257,22 +311,41 @@ class _ShareCardSheetState extends State<ShareCardSheet> {
               child: ConstrainedBox(
                 // A tall story card is previewed smaller, so the button stays on screen.
                 constraints: BoxConstraints(maxWidth: (_format.aspectRatio * 440).clamp(0, 340).toDouble()),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: RepaintBoundary(
-                    key: _card,
-                    child: ShareCard(
-                      body: widget.body,
-                      typingTime: widget.typingTime,
-                      authorName: _withName ? widget.authorName : null,
-                      similarPeople: widget.similarPeople,
-                      lang: widget.lang,
-                      format: _format,
-                    ),
-                  ),
+                child: _CardPages(
+                  page: _page,
+                  onPage: (p) => setState(() => _page = p),
+                  cards: [
+                    for (var i = 0; i < _pages.length; i++)
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: RepaintBoundary(
+                          key: _cards[i],
+                          child: ShareCard(
+                            body: _pages[i],
+                            typingTime: widget.typingTime,
+                            authorName: _withName ? widget.authorName : null,
+                            similarPeople: widget.similarPeople,
+                            lang: widget.lang,
+                            format: _format,
+                            page: i + 1,
+                            pageCount: _pages.length,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ),
+            if (_pages.length > 1)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  t('글이 길어서 카드 {0}장으로 나눠 함께 공유돼요. 옆으로 밀어 확인해 보세요.', [_pages.length]),
+                  key: const Key('share-card-pages-note'),
+                  textAlign: TextAlign.center,
+                  style: SgText.small,
+                ),
+              ),
             SwitchListTile(
               key: const Key('share-card-name'),
               contentPadding: EdgeInsets.zero,
@@ -296,6 +369,81 @@ class _ShareCardSheetState extends State<ShareCardSheet> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The cards of a long post side by side, one in view at a time: swipe or
+/// tap a dot to move. Every card stays painted, off to the side, so each can
+/// be captured for sharing.
+class _CardPages extends StatelessWidget {
+  const _CardPages({required this.cards, required this.page, required this.onPage});
+
+  final List<Widget> cards;
+  final int page;
+  final ValueChanged<int> onPage;
+
+  Widget _slide(int i) => AnimatedSlide(
+    key: ValueKey('share-card-page-$i'),
+    duration: SgMotion.medium,
+    curve: SgMotion.ease,
+    offset: Offset((i - page) * 1.06, 0),
+    child: cards[i],
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    if (cards.length == 1) return cards.single;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onHorizontalDragEnd: (d) {
+            final v = d.primaryVelocity ?? 0;
+            if (v < -100 && page < cards.length - 1) onPage(page + 1);
+            if (v > 100 && page > 0) onPage(page - 1);
+          },
+          child: ClipRect(
+            child: Stack(
+              children: [
+                // The first card sets the size; the rest lie on top of it.
+                for (var i = 0; i < cards.length; i++)
+                  if (i == 0) _slide(i) else Positioned.fill(child: _slide(i)),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var i = 0; i < cards.length; i++)
+              Semantics(
+                button: true,
+                label: t('{0}장 중 {1}장', [cards.length, i + 1]),
+                selected: i == page,
+                child: GestureDetector(
+                  key: Key('share-card-dot-$i'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onPage(i),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                    child: AnimatedContainer(
+                      duration: SgMotion.medium,
+                      width: i == page ? 18 : 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        color: i == page ? SgColors.accentText : SgColors.line,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
     );
   }
 }
