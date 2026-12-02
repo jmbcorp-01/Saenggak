@@ -9,6 +9,8 @@ import 'api/config.dart';
 import 'api/demo_backend.dart';
 import 'api/http_backend.dart';
 import 'api/token_store.dart';
+import 'core/app_update.dart';
+import 'models/app_version.dart';
 import 'core/appearance.dart';
 import 'core/links.dart';
 import 'core/push.dart';
@@ -19,6 +21,7 @@ import 'screens/home_shell.dart';
 import 'screens/profile_setup_screen.dart';
 import 'screens/start_screen.dart';
 import 'theme/tokens.dart';
+import 'widgets/app_update_ui.dart';
 import 'widgets/keyboard.dart';
 import 'widgets/symbol_mark.dart';
 import 'widgets/writer_level_ui.dart';
@@ -44,6 +47,8 @@ Future<void> main() async {
         ..pushReady = FirebasePushService.start(
           kIsWeb ? FirebaseSettings.fromJson(config.firebase) : FirebaseSettings.fromEnvironment(),
         );
+  // Beside the first screen: an old app learns it must update even signed out.
+  unawaited(AppUpdate.instance.check(state.backend));
   runApp(SaenggakApp(state: state, auth: auth, resumed: resumed));
 }
 
@@ -84,6 +89,12 @@ class _SaenggakAppState extends State<SaenggakApp> with WidgetsBindingObserver {
 
   @override
   void didChangePlatformBrightness() => _applyPalette();
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState s) {
+    // A version made required while the app sat in the background.
+    if (s == AppLifecycleState.resumed && widget.auth != null) unawaited(AppUpdate.instance.check(state.backend));
+  }
 
   @override
   void didChangeLocales(List<Locale>? locales) => AppLang.instance.deviceChanged();
@@ -171,7 +182,11 @@ class _SaenggakAppState extends State<SaenggakApp> with WidgetsBindingObserver {
       themeAnimationDuration: Duration.zero,
       builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
         value: SgColors.isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
-        child: TapToHideKeyboard(child: child!),
+        child: ValueListenableBuilder<UpdateState>(
+          valueListenable: AppUpdate.instance,
+          builder: (context, update, _) =>
+              update.need == UpdateNeed.required ? const UpdateRequiredScreen() : TapToHideKeyboard(child: child!),
+        ),
       ),
       initialRoute: widget.resumed ? '/resume' : '/',
       routes: {

@@ -10,6 +10,7 @@ import '../data/app_state.dart';
 import '../l10n/l10n.dart';
 import '../models/post.dart';
 import '../theme/tokens.dart';
+import '../widgets/app_update_ui.dart';
 import '../widgets/appear.dart';
 import '../widgets/post_actions.dart';
 import '../widgets/post_tile.dart';
@@ -406,6 +407,7 @@ class _PostListState extends State<_PostList> {
                   _RefreshBuilder(top: widget.top, mode: mode, pulled: pulled, trigger: trigger),
             ),
             SliverToBoxAdapter(child: SizedBox(height: widget.top)),
+            if (widget.intro) const SliverToBoxAdapter(child: UpdateCard()),
             if (widget.intro && state.me != null)
               SliverToBoxAdapter(
                 child: ValueListenableBuilder<bool>(

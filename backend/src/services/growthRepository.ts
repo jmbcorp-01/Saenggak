@@ -19,6 +19,7 @@ import type {
   SourceResult,
 } from './growthPorts.js';
 import { AuroraRepository } from './repository.js';
+import { cleanAppVersions, NO_RULE, type AppVersions } from '../rules/appVersion.js';
 
 /** A post Saenggak may show outside the app: p = posts, u = its writer. */
 const SHAREABLE = `p.status = 'published' AND NOT p.share_excluded AND u.share_ok AND u.suspended_at IS NULL`;
@@ -408,6 +409,34 @@ export class AuroraGrowthRepository extends AuroraRepository implements GrowthRe
       { admin: adminId, day: q.day, ko: q.textKo, en: q.textEn, approve: q.approve },
     );
     return question(r!);
+  }
+
+  async appVersions(): Promise<AppVersions> {
+    const [r] = await this.query(`SELECT value::text FROM promo_settings WHERE key = 'app_version'`);
+    if (!r) return NO_RULE;
+    try {
+      return cleanAppVersions(JSON.parse(r.value as string)) ?? NO_RULE;
+    } catch {
+      return NO_RULE;
+    }
+  }
+
+  async saveAppVersions(adminId: string, v: AppVersions): Promise<void> {
+    await this.query(
+      `WITH saved AS (
+         INSERT INTO promo_settings (key, value, updated_by, updated_at)
+         VALUES ('app_version', CAST(:v AS jsonb), :admin::uuid, now())
+         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now()
+         RETURNING key
+       )
+       INSERT INTO admin_actions (admin_id, action, target_id, note)
+       SELECT :admin::uuid, 'app_version', :admin::uuid, :note FROM saved`,
+      {
+        admin: adminId,
+        v: JSON.stringify(v),
+        note: `iOS ${v.ios.latest || '-'}/${v.ios.required || '-'}, Android ${v.android.latest || '-'}/${v.android.required || '-'}`,
+      },
+    );
   }
 
   // ---- The promo agent ----

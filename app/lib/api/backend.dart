@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import '../core/typing_session.dart';
 import '../models/admin.dart';
+import '../models/app_version.dart';
 import '../models/growth.dart';
 import '../models/outreach.dart';
 import '../models/post.dart';
@@ -174,6 +175,12 @@ abstract class Backend {
     required String textEn,
     required bool approve,
   });
+
+  /// The versions the app asks for at start. Needs no sign-in; null when
+  /// the server cannot say, so the app carries on.
+  Future<AppVersions?> appVersions();
+  Future<AppVersions> adminAppVersions();
+  Future<AppVersions> saveAppVersions(AppVersions versions);
 
   /// Outreach: user-count goals, personas and the places they gather.
   Future<GoalProgress> adminGoals();

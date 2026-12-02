@@ -23,10 +23,10 @@ describe('SaenggakStack', () => {
   });
 
   it('protects every route with the Cognito JWT authorizer, except the public pages', () => {
-    template.resourceCountIs('AWS::ApiGatewayV2::Route', 88);
+    template.resourceCountIs('AWS::ApiGatewayV2::Route', 91);
     const routes = Object.values(template.findResources('AWS::ApiGatewayV2::Route'));
     const open = routes.filter((r) => r.Properties.AuthorizationType !== 'JWT').map((r) => r.Properties.RouteKey);
-    expect(open.sort()).toEqual(['GET /public/get', 'GET /public/i/{code}', 'GET /public/p/{id}', 'GET /public/sitemap-posts.xml']);
+    expect(open.sort()).toEqual(['GET /public/app-version', 'GET /public/get', 'GET /public/i/{code}', 'GET /public/p/{id}', 'GET /public/sitemap-posts.xml']);
   });
 
   it('runs the promo agent on a schedule and serves public pages at the site', () => {

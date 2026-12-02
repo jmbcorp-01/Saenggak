@@ -109,6 +109,16 @@ describe.skipIf(!url)('AuroraGrowthRepository on Postgres', () => {
     expect((await repo.questions(today, 10)).map((x) => x.status)).toEqual(['approved']);
   });
 
+  it('has no version rule until an admin saves one, then logs the change', async () => {
+    expect(await repo.appVersions()).toEqual({ ios: { latest: '', required: '' }, android: { latest: '', required: '' } });
+    const v = { ios: { latest: '1.0.4', required: '1.0.0' }, android: { latest: '1.0.3', required: '' } };
+    await repo.saveAppVersions(ADMIN, v);
+    await repo.saveAppVersions(ADMIN, v);
+    expect(await repo.appVersions()).toEqual(v);
+    const log = await repo.audit(10);
+    expect(log.filter((e) => e.action === 'app_version')).toHaveLength(2);
+  });
+
   it('drafts questions only for days that have none', async () => {
     const today = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
     const missing = await repo.daysWithoutQuestion(today, 3);

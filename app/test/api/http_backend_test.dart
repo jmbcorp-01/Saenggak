@@ -61,6 +61,23 @@ void main() {
     backend = HttpBackend(baseUrl: config.apiUrl, auth: auth, client: client);
   });
 
+  test('asks for app versions without a token, and carries on when the server cannot say', () async {
+    api = (req) => http.Response(
+      jsonEncode({
+        'ios': {'latest': '1.0.4', 'required': '1.0.0', 'url': 'https://apps.apple.com/app/id1'},
+        'android': {'latest': '', 'required': '', 'url': null},
+      }),
+      200,
+    );
+    final v = await backend.appVersions();
+    expect(apiCalls.single.url.toString(), 'https://api.example.com/public/app-version');
+    expect(apiCalls.single.headers['authorization'], isNull);
+    expect(v!.ios.latest, '1.0.4');
+    expect(v.android.url, isNull);
+    api = (req) => http.Response('<html>', 502);
+    expect(await backend.appVersions(), isNull);
+  });
+
   test('signs in and reads the user id from the token', () {
     expect(backend.myId, 'user-1');
   });

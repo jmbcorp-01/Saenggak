@@ -26,6 +26,7 @@ const html = (statusCode: number, body: string, maxAge: number): APIGatewayProxy
  *   GET /public/p/{id}               one shareable post
  *   GET /public/sitemap-posts.xml    every shareable post, for search engines
  *   GET /public/get                  the app: straight to the phone's store, else a page of the ways in
+ *   GET /public/app-version          the versions the app asks for at start, with each store's link
  */
 export const publicHandler = (deps: Deps) => async (event: APIGatewayProxyEventV2): Promise<APIGatewayProxyResultV2> => {
   const secret = process.env.ORIGIN_SECRET;
@@ -57,6 +58,19 @@ export const publicHandler = (deps: Deps) => async (event: APIGatewayProxyEventV
         const store = platform === 'web' ? undefined : deps.stores[platform];
         if (store) return { statusCode: 302, headers: { location: store, 'cache-control': 'no-store' } };
         return html(200, getAppPage({ lang, site: deps.site, stores: deps.stores }), 0);
+      }
+
+      case 'GET /public/app-version': {
+        // Asked before sign-in too, so an app too old to sign in still learns it.
+        const v = await deps.growth.appVersions();
+        return {
+          statusCode: 200,
+          headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=300' },
+          body: JSON.stringify({
+            ios: { ...v.ios, url: deps.stores.ios ?? null },
+            android: { ...v.android, url: deps.stores.android ?? null },
+          }),
+        };
       }
 
       case 'GET /public/sitemap-posts.xml':

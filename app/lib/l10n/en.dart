@@ -5,7 +5,8 @@ const english = <String, String>{
   '{0}장 중 {1}장': "Page {1} of {0}",
   '이전 장': "Previous page",
   '다음 장': "Next page",
-  '글이 길어서 카드 {0}장으로 나눠 함께 공유돼요. 옆으로 밀어 확인해 보세요.': "This thought is long, so it's shared as {0} cards together. Swipe to see each one.",
+  '글이 길어서 카드 {0}장으로 나눠 함께 공유돼요. 옆으로 밀어 확인해 보세요.':
+      "This thought is long, so it's shared as {0} cards together. Swipe to see each one.",
   ' · 수정됨': " · Edited",
   ' 명': " people",
   ' 받은 공감': " relates",
@@ -869,4 +870,23 @@ const english = <String, String>{
   '지금 올리기': 'Post now',
   '올리는 중이에요: {0}. 몇 분 뒤 예약 탭에서 확인해 주세요.': 'Posting to {0}. Check the Scheduled tab in a few minutes.',
   '올릴 곳에 연결된 계정이 없어요. 설정과 계정 연결을 확인해 주세요.': 'None of the chosen accounts is connected. Check Settings and Accounts.',
+  // App updates
+  '새 버전이 있어요': 'A new version is out',
+  '{0} 버전이 나왔어요': 'Version {0} is ready',
+  '업데이트': 'Update',
+  '업데이트가 필요해요': 'Please update',
+  '이 버전은 더 이상 쓸 수 없어요. 새 버전으로 업데이트하면 쓰던 글과 기록은 그대로 있어요.':
+      'This version no longer works. Update to the new one, and your posts and history will all be there.',
+  'App Store에서 업데이트': 'Update on the App Store',
+  'Google Play에서 업데이트': 'Update on Google Play',
+  '앱 버전': 'App version',
+  '앱 버전 변경': 'Changed app versions',
+  '최신 버전': 'Latest version',
+  '꼭 필요한 버전': 'Required version',
+  '이보다 낮으면 피드에 "새 버전이 있어요" 카드': 'Below this, the feed shows a "new version" card',
+  '이보다 낮으면 업데이트 전에는 앱을 쓸 수 없어요': 'Below this, the app cannot be used until it is updated',
+  '스토어에 출시된 뒤에 올려 주세요. 심사 중일 때 올리면 아직 받을 수 없는 버전을 안내하게 돼요. 비워 두면 안내하지 않아요.': 'Raise these only once the version is live in the store; during review, people would be sent to a version they cannot get yet. Leave a field empty for no notice.',
+  '버전은 1.0.4처럼 숫자와 점으로 적어 주세요.': 'Write versions as numbers and dots, like 1.0.4.',
+  '꼭 필요한 버전은 최신 버전보다 높을 수 없어요.': 'The required version cannot be above the latest.',
+  '앱 버전을 저장했어요. 앱을 다시 열 때부터 적용돼요.': 'Saved. It applies the next time the app opens.',
 };
