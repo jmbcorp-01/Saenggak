@@ -230,6 +230,9 @@ abstract class Backend {
   /// Approves for now and starts posting; returns where it goes.
   Future<List<String>> publishVideoNow(String id, {String? caption});
 
+  /// Asks TikTok where an uploaded video is now (PROCESSING_UPLOAD, SEND_TO_USER_INBOX, PUBLISH_COMPLETE, FAILED).
+  Future<({String status, String? failReason})> tiktokVideoStatus(String id);
+
   /// YouTube and TikTok: whether each app is saved and signed in.
   Future<List<VideoAccount>> videoAccounts();
 

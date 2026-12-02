@@ -3,6 +3,7 @@ import { nextEveningSlot } from '../growth/codes.js';
 import { photoUrl } from '../services/photos.js';
 import { VIDEO_CHANNELS, type Video, type VideoStatus, type VideoStore } from '../services/videoPorts.js';
 import { cleanSettings } from '../services/videoRepository.js';
+import { TikTokInboxPublisher, videoPublishersFrom } from '../services/videoPublishers.js';
 import type { Fetch, SocialTokens } from '../services/meta.js';
 import {
   accountView,
@@ -52,6 +53,7 @@ const withUrls = (v: Video) => ({
  *   POST /admin/videos/{id}/decision    { approve, caption?, scheduledFor? }  approve for a time, or skip
  *   POST /admin/videos/{id}/mark        { status: 'posted' | 'rendered' }  posted by hand, or back to review
  *   POST /admin/videos/{id}/publish     { caption? }  approve for now and start posting to the chosen, connected accounts
+ *   GET  /admin/videos/{id}/tiktok      where TikTok has the video now: { status, failReason? }
  *   GET  /admin/videos/settings         auto-posting settings and the connected accounts
  *   PUT  /admin/videos/settings         { enabled, threshold, perDay, channels }
  *   GET    /admin/videos/accounts                      YouTube and TikTok: app saved, connected, account name
@@ -96,6 +98,25 @@ export async function videoRoutes(deps: VideoDeps, event: Event, me: string): Pr
       const status = parseBody(event)?.status;
       if (!isUuid(id) || (status !== 'posted' && status !== 'rendered')) return json(400, { error: 'bad_request' });
       return (await deps.videos.mark(id, me, status)) ? json(204, null) : json(404, { error: 'not_found' });
+    }
+
+    case 'GET /admin/videos/{id}/tiktok': {
+      if (!isUuid(id)) return json(400, { error: 'bad_request' });
+      const v = await deps.videos.video(id);
+      const publishId = v?.posted.tiktok;
+      if (!v || !publishId) return json(404, { error: 'not_found' });
+      if (!deps.tokens) return json(503, { error: 'unavailable' });
+      const tokens = deps.tokens;
+      const tiktok = videoPublishersFrom(await tokens.read(), async (p) => void (await tokens.patch(p)), deps.fetchFn).find(
+        (p): p is TikTokInboxPublisher => p instanceof TikTokInboxPublisher,
+      );
+      if (!tiktok) return json(409, { error: 'no_channel' });
+      try {
+        return json(200, await tiktok.postStatus(publishId));
+      } catch (e) {
+        console.error('tiktok status failed', id, e);
+        return json(502, { error: 'tiktok_failed', detail: (e instanceof Error ? e.message : String(e)).slice(0, 200) });
+      }
     }
 
     case 'POST /admin/videos/{id}/publish': {

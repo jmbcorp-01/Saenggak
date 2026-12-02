@@ -1098,6 +1098,12 @@ class DemoBackend implements Backend {
   }
 
   @override
+  Future<({String status, String? failReason})> tiktokVideoStatus(String id) async {
+    if (_videos[id]?.posted['tiktok'] == null) throw const ApiException(404, 'not_found');
+    return (status: 'SEND_TO_USER_INBOX', failReason: null);
+  }
+
+  @override
   Future<List<VideoAccount>> videoAccounts() async => [for (final c in videoAccountChannels) _accounts[c]!];
 
   @override
@@ -1182,7 +1188,7 @@ List<PromoVideo> _sampleVideos(DateTime now) {
       parts: const {'hook': 8, 'warmth': 9, 'clarity': 9, 'brand': 9, 'safety': 10},
       durationS: 18,
       scheduledFor: now.subtract(const Duration(hours: 20)),
-      posted: const {'youtube': 'demo', 'instagram': 'demo'},
+      posted: const {'youtube': 'demo', 'instagram': 'demo', 'tiktok': 'demo'},
       clicks: 38,
       signups: 4,
     ),

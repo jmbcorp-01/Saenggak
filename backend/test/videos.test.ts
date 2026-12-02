@@ -362,6 +362,31 @@ describe('video publishers', () => {
 });
 
 describe('admin video routes', () => {
+  it('asks TikTok where an uploaded video is now', async () => {
+    const s = fakeStore({ videos: [video({ status: 'posted', posted: { tiktok: 'pub9' } }), video({ id: '77777777-7777-4777-8777-777777777777' })] });
+    const { fn, calls } = fakeFetch([
+      (c) => (c.url.endsWith('/oauth/token/') ? ok({ access_token: 'at-1', refresh_token: 'refresh-token-1' }) : undefined),
+      (c) => (c.url.endsWith('/status/fetch/') ? ok({ data: { status: 'FAILED', fail_reason: 'duration_check_failed' } }) : undefined),
+    ]);
+    const stored = { tiktokClientKey: 'key-123456789', tiktokClientSecret: 'secret-123456', tiktokRefreshToken: 'refresh-token-1' };
+    const h = adminHandler({
+      admin: {} as AdminRepository,
+      photoStore: { put: async () => {}, remove: async () => {} },
+      growth: {} as GrowthAdmin,
+      pickNow: async () => 0,
+      channels: async () => [],
+      videos: s.store,
+      videoChannels: async () => ['tiktok'],
+      tokens: { read: async () => stored, patch: async () => stored },
+      fetchFn: fn,
+    });
+    const r = parse(await h(event('GET /admin/videos/{id}/tiktok', { pathParameters: { id: VID } })));
+    expect(r).toEqual({ status: 200, body: { status: 'FAILED', failReason: 'duration_check_failed' } });
+    expect(JSON.parse(String(calls.at(-1)!.init?.body))).toEqual({ publish_id: 'pub9' });
+    const none = parse(await h(event('GET /admin/videos/{id}/tiktok', { pathParameters: { id: '77777777-7777-4777-8777-777777777777' } })));
+    expect(none.status).toBe(404);
+  });
+
   const event = (routeKey: string, over: Partial<Event> = {}): Event =>
     ({
       routeKey,
