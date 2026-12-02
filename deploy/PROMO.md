@@ -138,9 +138,14 @@ cafes, add these to the same *Instagram and Threads tokens* secret
 - **YouTube**: in the Google Cloud console, enable **YouTube Data API v3**
   and create an API key (restrict it to that API). The free quota is 10,000
   units a day; one search for a group uses about 300.
-- **Naver**: at developers.naver.com, register an application with the
-  **검색** API and copy its Client ID and Client Secret. The free quota is
-  25,000 calls a day.
+- **Naver**: Naver Developers stopped issuing search API keys on 2026-07-31,
+  so cafe search goes through **NAVER API HUB** on Naver Cloud Platform: in
+  the console, Application Services → NAVER API HUB → Subscription
+  (서비스 이용 신청) → Application 등록, pick 카페 under NAVER 검색, and copy
+  the Client ID and Client Secret from [인증 정보]. Free for now; 25,000
+  calls a day.
+
+Both can also be pasted in the console: 홍보 대상 → [검색 키].
 
 No redeploy is needed; the page shows which searches are on.
 

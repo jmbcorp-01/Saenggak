@@ -1127,6 +1127,13 @@ class DemoBackend implements Backend {
 
   @override
   Future<VideoAccount> disconnectVideoAccount(String channel) async => _setAccount(_account(channel), connected: false);
+
+  @override
+  Future<VideoAccount> saveInstagramToken(String token) async {
+    if (token.trim().length < 20) throw const ApiException(409, 'bad_token');
+    _log('video_account_connect', 'instagram');
+    return _setAccount(_account('instagram'), connected: true, account: 'saenggak80');
+  }
 }
 
 List<PromoVideo> _sampleVideos(DateTime now) {

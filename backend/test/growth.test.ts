@@ -268,6 +268,28 @@ describe('Meta accounts', () => {
     const t = { threadsUserId: '1234567890', threadsToken: 'THQWJ-long-token' };
     expect(await refreshTokens(t, fake)).toEqual(t);
   });
+
+  it('posts a unified-login Instagram account through graph.facebook.com, and never refreshes its token', async () => {
+    const calls: string[] = [];
+    const fake = (async (url: string) => {
+      calls.push(String(url).split('?')[0]!);
+      return new Response(JSON.stringify({ id: calls.length === 1 ? 'container' : 'media-9' }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const t = {
+      instagramUserId: '17841400000000001',
+      instagramToken: 'EAAsystemusertoken123',
+      instagramApi: 'https://graph.facebook.com/v23.0',
+    };
+    const [ig] = publishersFrom(t, fake);
+    expect(await ig!.publish({ text: 'hi', imageUrl: 'https://x/card.png' })).toBe('media-9');
+    expect(calls).toEqual([
+      'https://graph.facebook.com/v23.0/17841400000000001/media',
+      'https://graph.facebook.com/v23.0/17841400000000001/media_publish',
+    ]);
+    calls.length = 0;
+    expect(await refreshTokens(t, fake)).toEqual(t);
+    expect(calls).toEqual([]);
+  });
 });
 
 function growthRepo(over: Partial<GrowthRepository> = {}): GrowthRepository & { log: string[] } {

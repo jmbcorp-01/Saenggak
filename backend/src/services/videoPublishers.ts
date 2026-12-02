@@ -1,4 +1,4 @@
-import { call, INSTAGRAM_API, THREADS_API, usable, wait, type Fetch, type SocialTokens } from './meta.js';
+import { call, INSTAGRAM_API, instagramApiOf, THREADS_API, usable, wait, type Fetch, type SocialTokens } from './meta.js';
 import type { VideoPublisher } from './videoPorts.js';
 
 /**
@@ -31,18 +31,19 @@ export class InstagramReelsPublisher implements VideoPublisher {
     private readonly token: string,
     private readonly fetchFn: Fetch = fetch,
     private readonly pause = 10_000,
+    private readonly api = INSTAGRAM_API,
   ) {}
 
   async publishVideo(v: Video): Promise<string> {
-    const container = await call(this.fetchFn, `${INSTAGRAM_API}/${this.userId}/media`, {
+    const container = await call(this.fetchFn, `${this.api}/${this.userId}/media`, {
       media_type: 'REELS',
       video_url: v.videoUrl,
       caption: v.caption,
       share_to_feed: 'true',
       access_token: this.token,
     });
-    await waitForContainer(this.fetchFn, `${INSTAGRAM_API}/${String(container.id)}`, this.token, 'status_code', this.pause);
-    const done = await call(this.fetchFn, `${INSTAGRAM_API}/${this.userId}/media_publish`, {
+    await waitForContainer(this.fetchFn, `${this.api}/${String(container.id)}`, this.token, 'status_code', this.pause);
+    const done = await call(this.fetchFn, `${this.api}/${this.userId}/media_publish`, {
       creation_id: String(container.id),
       access_token: this.token,
     });
@@ -240,7 +241,7 @@ export function videoPublishersFrom(
     list.push(new YouTubePublisher(tokens.youtubeClientId, tokens.youtubeClientSecret, tokens.youtubeRefreshToken, fetchFn));
   }
   if (usable(tokens.instagramUserId) && usable(tokens.instagramToken)) {
-    list.push(new InstagramReelsPublisher(tokens.instagramUserId, tokens.instagramToken, fetchFn));
+    list.push(new InstagramReelsPublisher(tokens.instagramUserId, tokens.instagramToken, fetchFn, undefined, instagramApiOf(tokens)));
   }
   if (usable(tokens.tiktokClientKey) && usable(tokens.tiktokClientSecret) && usable(tokens.tiktokRefreshToken)) {
     list.push(

@@ -13,6 +13,7 @@ import {
   disconnectPatch,
   finishConnect,
   isAccountChannel,
+  instagramTokenPatch,
 } from '../services/videoAccounts.js';
 import { isUuid, json, parseBody, type Event } from './http.js';
 
@@ -55,6 +56,7 @@ const withUrls = (v: Video) => ({
  *   PUT  /admin/videos/settings         { enabled, threshold, perDay, channels }
  *   GET    /admin/videos/accounts                      YouTube and TikTok: app saved, connected, account name
  *   PUT    /admin/videos/accounts/{channel}/app        { clientId, clientSecret }  the app made in Google Cloud or TikTok
+ *   PUT    /admin/videos/accounts/instagram/token      { token }  a token pasted from Meta's dashboard (unified login)
  *   POST   /admin/videos/accounts/{channel}/start      where to send the browser to sign in as the account
  *   POST   /admin/videos/accounts/{channel}/finish     { code, state }  what came back; keeps the refresh token
  *   DELETE /admin/videos/accounts/{channel}            forgets the sign-in
@@ -151,6 +153,19 @@ async function accountRoutes(deps: VideoDeps, event: Event, me: string, now: Dat
       const next = await tokens.patch(appPatch(await tokens.read(), channel, clientId, clientSecret));
       console.log('video account app saved', channel, 'by', me);
       return json(200, { account: accountView(next, channel, site) });
+    }
+
+    case 'PUT /admin/videos/accounts/{channel}/token': {
+      const token = clean(parseBody(event)?.token, 1000);
+      if (channel !== 'instagram' || token.length < 20 || /\s/.test(token)) return json(400, { error: 'bad_request' });
+      try {
+        const next = await tokens.patch(await instagramTokenPatch(token, deps.fetchFn));
+        console.log('video account token saved', channel, 'by', me);
+        return json(200, { account: accountView(next, channel, site) });
+      } catch (e) {
+        if (!(e instanceof ConnectError)) throw e;
+        return json(409, { error: e.code });
+      }
     }
 
     case 'POST /admin/videos/accounts/{channel}/start': {

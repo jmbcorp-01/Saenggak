@@ -243,6 +243,10 @@ abstract class Backend {
   /// What Google or TikTok sent back to /admin/connect/{channel}.
   Future<VideoAccount> finishVideoConnect(String channel, {required String code, required String state});
   Future<VideoAccount> disconnectVideoAccount(String channel);
+
+  /// Instagram on a new Meta app (unified login): a token pasted from the
+  /// app dashboard. Throws [ApiException] `bad_token` when it reaches no account.
+  Future<VideoAccount> saveInstagramToken(String token);
 }
 
 class FeedPage {

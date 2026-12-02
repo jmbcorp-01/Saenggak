@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { call, usable, type Fetch, type SocialTokens } from './meta.js';
+import { call, INSTAGRAM_API, INSTAGRAM_FB_API, usable, type Fetch, type SocialTokens } from './meta.js';
 import { GOOGLE_TOKEN, TIKTOK_API } from './videoPublishers.js';
 
 /**
@@ -111,7 +111,12 @@ export function appPatch(tokens: SocialTokens, channel: AccountChannel, clientId
   };
 }
 
-const forget = (k: Keys): Partial<SocialTokens> => ({ [k.token]: '', [k.name]: '', ...(k.user ? { [k.user]: '' } : {}) });
+const forget = (k: Keys): Partial<SocialTokens> => ({
+  [k.token]: '',
+  [k.name]: '',
+  ...(k.user ? { [k.user]: '' } : {}),
+  ...(k.user === 'instagramUserId' ? { instagramApi: '' } : {}),
+});
 
 export const disconnectPatch = (channel: AccountChannel): Partial<SocialTokens> => forget(keys[channel]);
 
@@ -176,7 +181,10 @@ export function authorizeUrl(tokens: SocialTokens, channel: AccountChannel, site
 }
 
 export class ConnectError extends Error {
-  constructor(readonly code: 'no_app' | 'bad_state' | 'no_refresh_token' | 'exchange_failed', message: string = code) {
+  constructor(
+    readonly code: 'no_app' | 'bad_state' | 'no_refresh_token' | 'exchange_failed' | 'bad_token',
+    message: string = code,
+  ) {
     super(message);
   }
 }
@@ -286,7 +294,8 @@ async function finishMeta(
     throw new ConnectError('exchange_failed', e instanceof Error ? e.message : String(e));
   }
   const account = await metaName(m.me, long, fetchFn);
-  return { patch: { [k.token]: long, [k.user!]: userId, [k.name]: account ?? '' }, account };
+  const host = channel === 'instagram' ? { instagramApi: '' } : {};
+  return { patch: { [k.token]: long, [k.user!]: userId, [k.name]: account ?? '', ...host }, account };
 }
 
 async function metaName(me: string, token: string, fetchFn: Fetch): Promise<string | null> {
@@ -320,4 +329,38 @@ async function accountName(channel: 'youtube' | 'tiktok', access: string, fetchF
   } catch {
     return null;
   }
+}
+
+async function getText(fetchFn: Fetch, url: string): Promise<string | null> {
+  try {
+    const res = await fetchFn(url, { signal: AbortSignal.timeout(15_000) });
+    const text = await res.text();
+    return res.ok ? text : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * New Meta apps connect Instagram through unified login, whose dashboard
+ * hands out a system-user token that never expires. The admin pastes that
+ * token; this finds the Instagram account it can post to and which Graph
+ * host it belongs to. A token from Instagram login works too.
+ */
+export async function instagramTokenPatch(token: string, fetchFn: Fetch = fetch): Promise<Partial<SocialTokens>> {
+  const q = (fields: string) => new URLSearchParams({ fields, access_token: token });
+  // Ids are read from the text: Instagram's can be too big for a JavaScript number.
+  const fb = await getText(fetchFn, `${INSTAGRAM_FB_API}/me/assigned_instagram_accounts?${q('id,username')}`);
+  const fbId = fb ? /"id"\s*:\s*"?(\d+)/.exec(fb)?.[1] : undefined;
+  if (fb && fbId) {
+    const name = /"username"\s*:\s*"([^"]+)"/.exec(fb)?.[1] ?? '';
+    return { instagramToken: token, instagramUserId: fbId, instagramAccountName: name, instagramApi: INSTAGRAM_FB_API };
+  }
+  const ig = await getText(fetchFn, `${INSTAGRAM_API}/me?${q('user_id,username')}`);
+  const igId = ig ? /"user_id"\s*:\s*"?(\d+)/.exec(ig)?.[1] : undefined;
+  if (ig && igId) {
+    const name = /"username"\s*:\s*"([^"]+)"/.exec(ig)?.[1] ?? '';
+    return { instagramToken: token, instagramUserId: igId, instagramAccountName: name, instagramApi: '' };
+  }
+  throw new ConnectError('bad_token', 'no instagram account for this token');
 }

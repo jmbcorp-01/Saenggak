@@ -5,7 +5,9 @@ import type { SocialTokens } from '../src/services/meta.js';
 import type { AdminRepository } from '../src/services/ports.js';
 import type { GrowthAdmin } from '../src/services/growthPorts.js';
 import type { VideoStore } from '../src/services/videoPorts.js';
+import { INSTAGRAM_FB_API } from '../src/services/meta.js';
 import {
+  instagramTokenPatch,
   accountView,
   appPatch,
   authorizeUrl,
@@ -98,7 +100,40 @@ describe('video account sign-in', () => {
 
     const is = makeState(ig.instagramAppSecret!, 'instagram', ADMIN, NOW);
     const i = await finishConnect(ig, 'instagram', SITE, ADMIN, 'code-i#_', is, NOW, fakeFetch([]));
-    expect(i.patch).toEqual({ instagramToken: 'long-token-123456789', instagramUserId: '17841400000000001', instagramAccountName: 'saenggak.app' });
+    expect(i.patch).toEqual({
+      instagramToken: 'long-token-123456789',
+      instagramUserId: '17841400000000001',
+      instagramAccountName: 'saenggak.app',
+      instagramApi: '',
+    });
+  });
+
+  it('takes a pasted unified-login token and finds its Instagram account', async () => {
+    const seen: string[] = [];
+    const answer = (fb: string | null, ig: string | null) =>
+      (async (input: string | URL | Request) => {
+        const url = String(input);
+        seen.push(url.split('?')[0]!);
+        const body = url.includes('graph.facebook.com') ? fb : ig;
+        return new Response(body ?? '{"error":{"message":"bad"}}', { status: body ? 200 : 400 });
+      }) as typeof fetch;
+
+    const fb = await instagramTokenPatch(
+      'EAAsystemusertoken123',
+      answer('{"data":[{"id":"17841400000000001","username":"saenggak80"}]}', null),
+    );
+    expect(fb).toEqual({
+      instagramToken: 'EAAsystemusertoken123',
+      instagramUserId: '17841400000000001',
+      instagramAccountName: 'saenggak80',
+      instagramApi: INSTAGRAM_FB_API,
+    });
+    expect(seen[0]).toBe('https://graph.facebook.com/v23.0/me/assigned_instagram_accounts');
+
+    const ig = await instagramTokenPatch('IGAAinstagramtoken123', answer(null, '{"user_id":17841400000000002,"username":"saenggak80"}'));
+    expect(ig).toMatchObject({ instagramUserId: '17841400000000002', instagramApi: '' });
+
+    await expect(instagramTokenPatch('nothing-works-here-123', answer('{"data":[]}', null))).rejects.toThrow('no instagram account');
   });
 
   it('counts a Meta account set up by hand as connected, and forgets its user id on disconnect', () => {
