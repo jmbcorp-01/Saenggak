@@ -19,14 +19,15 @@ void main() {
     );
     expect(find.text(pages.first), findsOneWidget);
     expect(find.text('1/2'), findsOneWidget);
-    expect(find.text('밀어서 계속'), findsOneWidget);
+    expect(find.byTooltip('다음 장'), findsOneWidget);
+    expect(find.text('밀어서 계속'), findsNothing);
 
     await tester.fling(find.text(pages.first), const Offset(-300, 0), 1000);
     await tester.pumpAndSettle();
     expect(find.text(pages.last), findsOneWidget);
     expect(find.text('2/2'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('post-pages-turn')));
+    await tester.tap(find.byKey(const Key('post-pages-prev')));
     await tester.pumpAndSettle();
     expect(find.text('1/2'), findsOneWidget);
   });

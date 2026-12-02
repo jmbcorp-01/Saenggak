@@ -92,7 +92,7 @@ class _PagedPostBodyState extends State<PagedPostBody> {
   }
 }
 
-/// ●○ 1/2 · 밀어서 계속 →
+/// ●○ 1/2 with ‹ › to turn the page; the arrow that leads nowhere fades.
 class _PageBar extends StatelessWidget {
   const _PageBar({required this.page, required this.count, this.onPrev, this.onNext});
 
@@ -103,7 +103,6 @@ class _PageBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final next = onNext != null;
     return Padding(
       padding: const EdgeInsets.only(top: 6),
       child: Row(
@@ -123,26 +122,32 @@ class _PageBar extends StatelessWidget {
           const SizedBox(width: 4),
           Text('${page + 1}/$count', style: SgText.mono),
           const Spacer(),
-          TextButton(
-            key: const Key('post-pages-turn'),
-            onPressed: next ? onNext : onPrev,
-            style: TextButton.styleFrom(
-              foregroundColor: SgColors.accentText,
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              minimumSize: const Size(48, 36),
-              textStyle: SgText.label(size: 13, weight: FontWeight.w500),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (!next) const Icon(Icons.chevron_left, size: 18),
-                Text(next ? t('밀어서 계속') : t('앞 장으로')),
-                if (next) const Icon(Icons.chevron_right, size: 18),
-              ],
-            ),
-          ),
+          _Arrow(key: const Key('post-pages-prev'), icon: Icons.chevron_left, label: t('이전 장'), onTap: onPrev),
+          _Arrow(key: const Key('post-pages-next'), icon: Icons.chevron_right, label: t('다음 장'), onTap: onNext),
         ],
       ),
     );
   }
+}
+
+/// A small arrow that turns the page. Words are left out on purpose: the
+/// dots and arrows say enough, and the label is for screen readers.
+class _Arrow extends StatelessWidget {
+  const _Arrow({super.key, required this.icon, required this.label, this.onTap});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    onPressed: onTap,
+    tooltip: label,
+    icon: Icon(icon, size: 22),
+    color: SgColors.accentText,
+    disabledColor: SgColors.line,
+    visualDensity: VisualDensity.compact,
+    constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+    padding: EdgeInsets.zero,
+  );
 }
