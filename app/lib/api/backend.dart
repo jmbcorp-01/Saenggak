@@ -197,6 +197,12 @@ abstract class Backend {
   Future<PersonaPlaces> personaPlaces(String personaId);
   Future<FindReport> findPlaces(String personaId);
 
+  /// Which place-search APIs have keys. The keys never come back.
+  Future<SearchKeys> searchKeys();
+
+  /// Saves the keys given; an empty string forgets that key.
+  Future<SearchKeys> saveSearchKeys({String? youtubeApiKey, String? naverClientId, String? naverClientSecret});
+
   /// Throws [ApiException] `taken` when the place is already listed.
   Future<void> addPlace(
     String personaId, {

@@ -109,4 +109,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('보관함 1'), findsOneWidget);
   });
+
+  testWidgets('saves search keys, and the group then searches with them', (tester) async {
+    final backend = DemoBackend();
+    await openConsole(tester, backend);
+    await go(tester, 'targets');
+    expect(find.textContaining('지금은 Claude 제안만 나와요.'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('search-keys')));
+    await tester.pumpAndSettle();
+    expect(find.text('꺼짐'), findsNWidgets(2));
+    await tester.enterText(find.byKey(const Key('search-youtube')), 'AIzaSyTESTKEY123');
+    await tester.tap(find.byKey(const Key('search-youtube-save')));
+    await tester.pumpAndSettle();
+    expect(find.text('켜짐'), findsOneWidget);
+    // Let the "saved" toast go, so the next one shows.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('search-naver-save')));
+    await tester.tap(find.byKey(const Key('search-naver-save')));
+    await tester.pumpAndSettle();
+    expect(find.text('Client ID와 Client Secret을 둘 다 넣어 주세요.'), findsOneWidget);
+    expect((await backend.searchKeys()).naver, isFalse);
+    await tester.tap(find.text('닫기'));
+    await tester.pumpAndSettle();
+    expect(find.text('Claude 제안과 함께 YouTube 검색으로 찾아요.'), findsOneWidget);
+  });
 }

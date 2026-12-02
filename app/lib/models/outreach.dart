@@ -233,3 +233,14 @@ class FindReport {
   final Map<String, int> found;
   final List<String> failed;
 }
+
+/// Which place-search APIs have keys saved.
+class SearchKeys {
+  const SearchKeys({this.youtube = false, this.naver = false});
+
+  factory SearchKeys.fromJson(Map<String, dynamic> j) =>
+      SearchKeys(youtube: j['youtube'] == true, naver: j['naver'] == true);
+
+  final bool youtube;
+  final bool naver;
+}
