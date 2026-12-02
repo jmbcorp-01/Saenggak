@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../core/typing_session.dart';
 import '../models/admin.dart';
+import '../models/app_version.dart';
 import '../models/growth.dart';
 import '../models/outreach.dart';
 import '../models/post.dart';
@@ -438,6 +439,26 @@ class HttpBackend implements Backend {
   }) async => AdminQuestion.fromJson(
     _ok(await _send('PUT', 'admin/questions/$day', body: {'textKo': textKo, 'textEn': textEn, 'approve': approve})),
   );
+
+  @override
+  Future<AppVersions?> appVersions() async {
+    try {
+      // No token: an app signed out, or too old to sign in, still asks.
+      final res = await _client.get(_base.resolve('public/app-version')).timeout(const Duration(seconds: 10));
+      if (res.statusCode != 200) return null;
+      final j = _json(res);
+      return j.isEmpty ? null : AppVersions.fromJson(j);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<AppVersions> adminAppVersions() async => AppVersions.fromJson(_ok(await _send('GET', 'admin/app-version')));
+
+  @override
+  Future<AppVersions> saveAppVersions(AppVersions versions) async =>
+      AppVersions.fromJson(_ok(await _send('PUT', 'admin/app-version', body: versions.toJson())));
 
   @override
   Future<GoalProgress> adminGoals() async => GoalProgress.fromJson(_ok(await _send('GET', 'admin/goals')));

@@ -6,6 +6,7 @@ import { adminHandler } from '../src/handlers/admin.js';
 import { growthHandler } from '../src/handlers/growth.js';
 import type { Event } from '../src/handlers/http.js';
 import { publicHandler } from '../src/handlers/public.js';
+import { NO_RULE } from '../src/rules/appVersion.js';
 import type {
   Copywriter,
   DueItem,
@@ -284,6 +285,7 @@ function growthRepo(over: Partial<GrowthRepository> = {}): GrowthRepository & { 
     publicPost: async (id) =>
       id === POST ? { id, body: '생각', lang: 'ko', authorName: null, typingMs: 60_000, empathyCount: 1, createdAt: '2026-11-27' } : null,
     publicPostIds: async () => [{ id: POST, at: '2026-11-27' }],
+    appVersions: async () => ({ ios: { latest: '1.0.4', required: '1.0.0' }, android: { latest: '', required: '' } }),
     ...over,
   };
 }
@@ -375,6 +377,17 @@ describe('public routes', () => {
     expect(r.headers['cache-control']).toBe('no-store');
   });
 
+  it('tells the app which versions to ask for, with each store link', async () => {
+    const stores = { ios: 'https://apps.apple.com/app/id1' };
+    const r = parse(await publicHandler({ growth: growthRepo(), site: SITE, stores })(pub('GET /public/app-version')));
+    expect(r.status).toBe(200);
+    expect(r.headers['cache-control']).toBe('public, max-age=300');
+    expect(r.body).toEqual({
+      ios: { latest: '1.0.4', required: '1.0.0', url: stores.ios },
+      android: { latest: '', required: '', url: null },
+    });
+  });
+
   it('refuses requests that did not come through CloudFront', async () => {
     process.env.ORIGIN_SECRET = 's3cret';
     try {
@@ -401,6 +414,8 @@ describe('admin growth routes', () => {
       createLinkCode: async (_a, code) => (code === 'taken' ? 'taken' : 'ok'),
       questions: async (from) => (log.push(`questions ${from}`), []),
       saveQuestion: async (_a, q) => ({ id: 'q', day: q.day, textKo: q.textKo, textEn: q.textEn, status: q.approve ? 'approved' : 'draft' }),
+      appVersions: async () => NO_RULE,
+      saveAppVersions: async (_a, v) => void log.push(`versions ${v.ios.latest}/${v.ios.required} ${v.android.latest}/${v.android.required}`),
     };
     const handler = adminHandler({
       admin: {} as AdminRepository,
@@ -475,5 +490,16 @@ describe('admin growth routes', () => {
     expect(r.body).toMatchObject({ day: '2026-12-01', status: 'approved' });
     const bad = await handler(event('PUT /admin/questions/{day}', { pathParameters: { day: '2026-13-45' }, body: { textKo: 'a', textEn: 'b', approve: true } }));
     expect(parse(bad).status).toBe(400);
+  });
+
+  it('saves app versions and refuses a required one above the latest', async () => {
+    const { handler, log } = setup();
+    const body = { ios: { latest: '1.0.4', required: '1.0.0' }, android: { latest: '1.0.4', required: '' } };
+    expect(parse(await handler(event('PUT /admin/app-version', { body }))).body).toEqual(body);
+    const bad = { ...body, android: { latest: '1.0.4', required: '1.1.0' } };
+    expect(parse(await handler(event('PUT /admin/app-version', { body: bad }))).status).toBe(400);
+    const junk = { ...body, ios: { latest: 'v2', required: '' } };
+    expect(parse(await handler(event('PUT /admin/app-version', { body: junk }))).status).toBe(400);
+    expect(log).toEqual(['versions 1.0.4/1.0.0 1.0.4/']);
   });
 });

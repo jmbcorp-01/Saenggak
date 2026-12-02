@@ -4,6 +4,7 @@ import { activeDurationMs, evaluate, parseSession } from '../src/rules/humanChec
 import { followUnlocked } from '../src/rules/follow.js';
 import { cosineSimilarity, MAX_COSINE_DISTANCE, summarizeSimilar } from '../src/rules/similar.js';
 import { humanSession } from './helpers.js';
+import { cleanAppVersions, compareVersions } from '../src/rules/appVersion.js';
 
 describe('weighted length', () => {
   it('counts Hangul as 2 and Latin as 1', () => {
@@ -104,5 +105,19 @@ describe('writerLevel', () => {
     expect(writerLevel(100, 150)).toBe(4);
     expect(writerLevel(400, 499)).toBe(4);
     expect(writerLevel(365, 500)).toBe(5);
+  });
+});
+
+describe('app versions', () => {
+  it('compares by number, not by text', () => {
+    expect(compareVersions('1.0.10', '1.0.9')).toBeGreaterThan(0);
+    expect(compareVersions('1.0', '1.0.0')).toBe(0);
+    expect(compareVersions('1.0.2', '1.0.3')).toBeLessThan(0);
+  });
+  it('keeps empty as no rule and refuses anything else that is not a version', () => {
+    const ok = { ios: { latest: ' 1.0.4 ', required: '' }, android: { latest: '', required: '' } };
+    expect(cleanAppVersions(ok)).toEqual({ ios: { latest: '1.0.4', required: '' }, android: { latest: '', required: '' } });
+    expect(cleanAppVersions({ ios: ok.ios })).toBeNull();
+    expect(cleanAppVersions({ ...ok, android: { latest: '1.0.4; drop', required: '' } })).toBeNull();
   });
 });

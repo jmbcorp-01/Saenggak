@@ -407,6 +407,8 @@ export class SaenggakStack extends Stack {
       ['/admin/personas/{id}/find', M.POST, adminIntegration],
       ['/admin/places/{id}', M.PUT, adminIntegration],
       ['/admin/places/{id}/draft', M.POST, adminIntegration],
+      ['/admin/app-version', M.GET, adminIntegration],
+      ['/admin/app-version', M.PUT, adminIntegration],
       ['/admin/videos', M.GET, adminIntegration],
       ['/admin/videos/settings', M.GET, adminIntegration],
       ['/admin/videos/settings', M.PUT, adminIntegration],
@@ -431,7 +433,7 @@ export class SaenggakStack extends Stack {
     ];
     for (const [path, method, integration] of routes) http.addRoutes({ path, methods: [method], integration });
     // Public pages need no sign-in; the origin header still keeps them behind CloudFront.
-    for (const path of ['/public/i/{code}', '/public/p/{id}', '/public/get', '/public/sitemap-posts.xml']) {
+    for (const path of ['/public/i/{code}', '/public/p/{id}', '/public/get', '/public/app-version', '/public/sitemap-posts.xml']) {
       http.addRoutes({ path, methods: [M.GET], integration: publicIntegration, authorizer: new HttpNoneAuthorizer() });
     }
 

@@ -5,6 +5,7 @@ import '../models/admin.dart';
 import '../models/growth.dart';
 import '../models/social.dart' show reportReasons;
 import '../theme/tokens.dart';
+import 'app_version.dart';
 import 'common.dart';
 import 'console.dart';
 
@@ -113,7 +114,15 @@ class _HomePageState extends State<HomePage> {
         PageHeader(
           title: t('운영 현황'),
           subtitle: t('오늘 들어온 것과 처리할 것'),
-          actions: [IconButton(tooltip: t('새로 고침'), onPressed: _load, icon: const Icon(Icons.refresh))],
+          actions: [
+            OutlinedButton.icon(
+              key: const Key('app-version'),
+              onPressed: () => showAppVersionDialog(context, console.backend),
+              icon: const Icon(Icons.system_update_outlined, size: 18),
+              label: Text(t('앱 버전')),
+            ),
+            IconButton(tooltip: t('새로 고침'), onPressed: _load, icon: const Icon(Icons.refresh)),
+          ],
         ),
         Expanded(
           child: s == null

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import '../core/weighted_length.dart';
 import '../core/typing_session.dart';
 import '../models/admin.dart';
+import '../models/app_version.dart';
 import '../models/growth.dart';
 import '../models/outreach.dart';
 import '../models/post.dart';
@@ -752,6 +753,21 @@ class DemoBackend implements Backend {
   }) async {
     _log(approve ? 'question_approved' : 'question_draft', day);
     return _questions[day] = AdminQuestion(day: day, textKo: textKo, textEn: textEn, approved: approve);
+  }
+
+  /// What the demo server says about versions; tests may change it.
+  AppVersions demoVersions = const AppVersions();
+
+  @override
+  Future<AppVersions?> appVersions() async => demoVersions;
+
+  @override
+  Future<AppVersions> adminAppVersions() async => demoVersions;
+
+  @override
+  Future<AppVersions> saveAppVersions(AppVersions versions) async {
+    _log('app_version', _me.id);
+    return demoVersions = versions;
   }
 
   // ---- Outreach ----

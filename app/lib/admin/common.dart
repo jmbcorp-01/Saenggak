@@ -46,6 +46,7 @@ String auditActionName(String a) => switch (a) {
   'video_posted' => t('홍보 영상 직접 올림'),
   'video_rendered' => t('홍보 영상 검토로 되돌림'),
   'video_auto_on' => t('영상 자동 게시 켬'),
+  'app_version' => t('앱 버전 변경'),
   'video_auto_off' => t('영상 자동 게시 설정'),
   _ => a,
 };

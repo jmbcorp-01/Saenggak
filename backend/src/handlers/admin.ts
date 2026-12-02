@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { InvokeCommand, LambdaClient } from '@aws-sdk/client-lambda';
 import { pickCandidates } from '../growth/agent.js';
 import { isChannel, LINK_CODE } from '../growth/codes.js';
+import { cleanAppVersions } from '../rules/appVersion.js';
 import type { AdminPostQuery, AdminRepository, PhotoStore } from '../services/ports.js';
 import type { GrowthAdmin, PromoStatus } from '../services/growthPorts.js';
 import { AuroraAdminRepository } from '../services/adminRepository.js';
@@ -77,6 +78,7 @@ const note = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, 500) : '
  *   GET    /admin/reports                        open reports, newest first
  *   POST   /admin/reports/{id}/resolve           { note }
  *   GET    /admin/dashboard?days=30               daily counts, retention and where people came from
+ *   GET    /admin/app-version                    PUT { ios: { latest, required }, android: { latest, required } }
  *   GET    /admin/audit?before=<at>               every admin action, newest first
  *   GET    /admin/promo?tab=pending|scheduled|done
  *   POST   /admin/promo/run                       the agent's morning pick, now
@@ -264,6 +266,16 @@ export const adminHandler = (deps: Deps) =>
           return json(400, { error: 'bad_request' });
         }
         return json(200, await deps.growth.saveQuestion(me, { day, textKo, textEn, approve: b.approve }));
+      }
+
+      case 'GET /admin/app-version':
+        return json(200, await deps.growth.appVersions());
+
+      case 'PUT /admin/app-version': {
+        const v = cleanAppVersions(parseBody(event));
+        if (!v) return json(400, { error: 'bad_request' });
+        await deps.growth.saveAppVersions(me, v);
+        return json(200, v);
       }
 
       case 'DELETE /admin/users/{id}/photo': {

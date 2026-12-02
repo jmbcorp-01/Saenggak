@@ -1,3 +1,4 @@
+import type { AppVersions } from '../rules/appVersion.js';
 /**
  * Interfaces for growth without ad spend: sharing consent, invite links,
  * where people came from, the admin dashboard, and the promo agent.
@@ -60,6 +61,8 @@ export interface GrowthRepository {
   publicPost(postId: string): Promise<PublicPost | null>;
   /** Shareable posts for the sitemap, newest first. */
   publicPostIds(limit: number): Promise<{ id: string; at: string }[]>;
+  /** The app versions the console set; no rule when none was saved. */
+  appVersions(): Promise<AppVersions>;
 }
 
 export interface DashboardDay {
@@ -161,6 +164,8 @@ export interface GrowthAdmin {
   createLinkCode(adminId: string, code: string, channel: string, label: string): Promise<'ok' | 'taken'>;
   questions(fromDay: string, limit: number): Promise<Question[]>;
   saveQuestion(adminId: string, q: { day: string; textKo: string; textEn: string; approve: boolean }): Promise<Question>;
+  appVersions(): Promise<AppVersions>;
+  saveAppVersions(adminId: string, v: AppVersions): Promise<void>;
 }
 
 export interface PromoCandidate {
