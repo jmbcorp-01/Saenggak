@@ -91,3 +91,18 @@ describe('similar thoughts', () => {
     expect(cosineSimilarity([1, 0], [0, 1])).toBe(0);
   });
 });
+
+describe('writerLevel', () => {
+  it('needs both writing days and posts', async () => {
+    const { writerLevel } = await import('../src/rules/writerLevel.js');
+    expect(writerLevel(0, 0)).toBe(1);
+    expect(writerLevel(7, 9)).toBe(1);
+    expect(writerLevel(6, 50)).toBe(1);
+    expect(writerLevel(7, 10)).toBe(2);
+    expect(writerLevel(45, 30)).toBe(2);
+    expect(writerLevel(30, 40)).toBe(3);
+    expect(writerLevel(100, 150)).toBe(4);
+    expect(writerLevel(400, 499)).toBe(4);
+    expect(writerLevel(365, 500)).toBe(5);
+  });
+});

@@ -11,6 +11,7 @@ import '../models/profile.dart';
 import '../models/publish_outcome.dart';
 import '../models/social.dart';
 import '../models/video.dart';
+import '../models/writer_level.dart';
 import 'backend.dart';
 
 /// Sample data kept in memory. Used when no server is configured and in tests.
@@ -37,6 +38,8 @@ class DemoBackend implements Backend {
     displayName: '윤서',
     bio: '조용한 날에 생각을 씁니다.',
     writingDays: 7,
+    postCount: 9,
+    level: 1,
     isMe: true,
     isAdmin: true,
   );
@@ -63,6 +66,9 @@ class DemoBackend implements Backend {
       locale: locale,
       timeZone: timeZone,
       writingDays: _me.writingDays,
+      postCount: _me.postCount,
+      level: _me.level,
+      lastPostAt: _me.lastPostAt,
       followUnlocked: _me.followUnlocked,
       isMe: true,
       isAdmin: _me.isAdmin,
@@ -85,6 +91,9 @@ class DemoBackend implements Backend {
       locale: _me.locale,
       timeZone: _me.timeZone,
       writingDays: _me.writingDays,
+      postCount: _me.postCount,
+      level: _me.level,
+      lastPostAt: _me.lastPostAt,
       followUnlocked: _me.followUnlocked,
       isMe: true,
       isAdmin: _me.isAdmin,
@@ -304,7 +313,10 @@ class DemoBackend implements Backend {
       id: id,
       handle: p.authorHandle,
       displayName: p.authorName,
-      writingDays: 23,
+      writingDays: _demoWriters[id]?.$1 ?? 23,
+      postCount: _demoWriters[id]?.$2 ?? 30,
+      level: p.authorLevel,
+      lastPostAt: p.authorLastPostAt,
       followUnlocked: true,
       followers: _following.contains(id) ? 1 : 0,
       followedByMe: _following.contains(id),
@@ -356,7 +368,7 @@ class DemoBackend implements Backend {
       isMine: true,
     );
     _posts.insert(0, post);
-    return _published(post, localDate);
+    return _published(post, localDate, isNew: true);
   }
 
   @override
@@ -386,9 +398,14 @@ class DemoBackend implements Backend {
     return _published(_posts[i], localDate);
   }
 
-  Published _published(Post post, String localDate) {
+  Published _published(Post post, String localDate, {bool isNew = false}) {
     if (_days.add(localDate)) {
       _me = _me.copyWith(writingDays: _me.writingDays + 1, followUnlocked: _me.writingDays + 1 >= _me.daysToFollow);
+    }
+    final before = writerLevel(_me.writingDays, _me.postCount);
+    if (isNew) {
+      final posts = _me.postCount + 1;
+      _me = _me.copyWith(postCount: posts, level: writerLevel(_me.writingDays, posts), lastPostAt: _clock());
     }
     final firsts = <String>[];
     for (final phrase in demoPhrases(post.body)) {
@@ -403,6 +420,9 @@ class DemoBackend implements Backend {
       firstPhrases: firsts,
       writingDays: _me.writingDays,
       followUnlocked: _me.followUnlocked,
+      postCount: _me.postCount,
+      level: _me.level,
+      levelUp: isNew && (_me.level ?? 1) > before,
     );
   }
 
@@ -1156,6 +1176,8 @@ List<Post> _samplePosts(DateTime now) => [
     createdAt: now.subtract(const Duration(hours: 2)),
     typingTime: const Duration(minutes: 2, seconds: 18),
     empathyCount: 24,
+    authorLevel: 4,
+    authorLastPostAt: now.subtract(const Duration(hours: 2)),
   ),
   Post(
     id: 'p2',
@@ -1169,6 +1191,8 @@ List<Post> _samplePosts(DateTime now) => [
     typingTime: const Duration(minutes: 1, seconds: 5),
     empathyCount: 9,
     empathizedByMe: true,
+    authorLevel: 2,
+    authorLastPostAt: now.subtract(const Duration(days: 3)),
   ),
   Post(
     id: 'p3',
@@ -1180,5 +1204,10 @@ List<Post> _samplePosts(DateTime now) => [
     createdAt: now.subtract(const Duration(hours: 5)),
     typingTime: const Duration(minutes: 3, seconds: 41),
     empathyCount: 51,
+    authorLevel: 5,
+    authorLastPostAt: now.subtract(const Duration(hours: 5)),
   ),
 ];
+
+/// Writing days and posts of the sample writers, to match their levels.
+const _demoWriters = {'u-yoonseo-friend': (120, 180), 'u-daniel': (12, 15), 'u-haru': (400, 620)};

@@ -6,7 +6,6 @@ import '../api/backend.dart';
 import '../core/nav.dart';
 import '../data/app_state.dart';
 import '../l10n/l10n.dart';
-import '../models/post.dart' show avatarPalette;
 import '../theme/tokens.dart';
 import '../widgets/post_actions.dart';
 import '../widgets/post_tile.dart' show Avatar;
@@ -159,11 +158,7 @@ class _PersonTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListTile(
-    leading: Avatar(
-      initial: person.displayName.isEmpty ? '?' : person.displayName.substring(0, 1),
-      color: avatarPalette[person.id.hashCode.abs() % avatarPalette.length],
-      photoUrl: person.photoUrl,
-    ),
+    leading: Avatar(seed: person.id, photoUrl: person.photoUrl),
     title: Text(person.displayName, style: SgText.name),
     subtitle: Text(
       person.bio.isEmpty ? '@${person.handle}' : '@${person.handle} · ${person.bio}',

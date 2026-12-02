@@ -82,7 +82,7 @@ class SideNav extends StatelessWidget {
                     child: Row(
                       mainAxisSize: expanded ? MainAxisSize.max : MainAxisSize.min,
                       children: [
-                        Avatar(initial: me.initial, color: me.avatarColor, photoUrl: me.photoUrl),
+                        Avatar(seed: me.id, photoUrl: me.photoUrl, level: me.level, lastPostAt: me.lastPostAt),
                         if (expanded) ...[
                           const SizedBox(width: SgSpace.md),
                           Expanded(

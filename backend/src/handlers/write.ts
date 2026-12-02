@@ -77,6 +77,9 @@ export const writeHandler = (deps: WriteDeps) =>
           similar: result.similar,
           firstPhrases: result.firstPhrases.map((p) => p.text),
           writingDays: result.writingDays,
+          postCount: result.postCount,
+          level: result.level,
+          levelUp: result.levelUp,
           followUnlocked: result.followUnlocked,
         });
     }

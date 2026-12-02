@@ -21,11 +21,13 @@ import 'screens/start_screen.dart';
 import 'theme/tokens.dart';
 import 'widgets/keyboard.dart';
 import 'widgets/symbol_mark.dart';
+import 'widgets/writer_level_ui.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Appearance.instance.load();
   await AppLang.instance.load();
+  await LevelIntroSeen.instance.load();
   final config = await ApiConfig.load();
   if (config.isDemo) {
     runApp(SaenggakApp(state: AppState(backend: DemoBackend())));

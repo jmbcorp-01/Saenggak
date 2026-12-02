@@ -9,6 +9,7 @@ import '../core/nav.dart';
 import '../theme/tokens.dart';
 import '../widgets/post_actions.dart';
 import '../widgets/post_tile.dart';
+import '../widgets/writer_level_ui.dart';
 import '../widgets/report_sheet.dart';
 import '../widgets/symbol_mark.dart';
 import 'photo_capture_screen.dart';
@@ -178,8 +179,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       decoration: BoxDecoration(shape: BoxShape.circle, color: SgColors.surface),
                       padding: const EdgeInsets.all(4),
                       child: Avatar(
-                        initial: profile.initial,
-                        color: profile.avatarColor,
+                        seed: profile.id,
+                        level: profile.level,
+                        lastPostAt: profile.lastPostAt,
                         size: 80,
                         label: t('{0} 프로필 사진', [profile.displayName]),
                         photoUrl: profile.photoUrl,
@@ -307,6 +309,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     const SizedBox(height: 14),
                     FollowProgress(days: profile.writingDays, total: profile.daysToFollow),
                   ],
+                  // Under the follow card, kept apart from it: follow counts
+                  // writing days only, levels count days and posts together.
+                  const SizedBox(height: 10),
+                  LevelRow(profile: profile, onTap: () => showLevelGuide(context, profile)),
                   if (!_isMe &&
                       !profile.followedByMe &&
                       !((widget.state.me?.followUnlocked ?? false) && profile.followUnlocked)) ...[

@@ -14,6 +14,9 @@ class Published extends PublishOutcome {
     required this.firstPhrases,
     required this.writingDays,
     required this.followUnlocked,
+    this.postCount,
+    this.level,
+    this.levelUp = false,
   });
 
   factory Published.fromJson(Map<String, dynamic> j) {
@@ -26,6 +29,9 @@ class Published extends PublishOutcome {
       firstPhrases: (j['firstPhrases'] as List).cast<String>(),
       writingDays: (j['writingDays'] as num).toInt(),
       followUnlocked: j['followUnlocked'] as bool,
+      postCount: (j['postCount'] as num?)?.toInt(),
+      level: (j['level'] as num?)?.toInt(),
+      levelUp: j['levelUp'] as bool? ?? false,
     );
   }
 
@@ -43,6 +49,13 @@ class Published extends PublishOutcome {
 
   final int writingDays;
   final bool followUnlocked;
+
+  /// Published posts after this one, and the writer level they give.
+  final int? postCount;
+  final int? level;
+
+  /// This post raised the writer level; the result screen celebrates it.
+  final bool levelUp;
 }
 
 enum RejectReason {

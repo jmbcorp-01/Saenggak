@@ -115,6 +115,10 @@ void main() {
     expect(state.mine.single.body, text);
     expect(state.mine.single.typingTime.inSeconds, greaterThan(10));
     expect(state.me!.writingDays, 8);
+    // The demo writer had 7 days and 9 posts; this post makes them 새싹.
+    expect(find.byKey(const Key('level-up-title')), findsOneWidget);
+    expect(find.text('새싹이 되었어요'), findsOneWidget);
+    expect(state.me!.level, 2);
     semantics.dispose();
   });
 

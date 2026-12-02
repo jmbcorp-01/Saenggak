@@ -17,8 +17,10 @@ import type {
   Repository,
   ThoughtScores,
   UserHit,
+  WriterStats,
 } from './ports.js';
 import { LOW_THOUGHT_SCORE } from '../rules/thoughtScore.js';
+import { writerLevel } from '../rules/writerLevel.js';
 import type { ActionKind, Activity } from '../rules/risk.js';
 
 type Param = string | number | boolean | null;
@@ -45,7 +47,16 @@ const FEED_COLUMNS = `p.id::text, p.author_id::text, u.handle, u.display_name, u
        (SELECT count(*) FROM empathies e WHERE e.post_id = p.id) AS empathy_count,
        EXISTS (SELECT 1 FROM empathies e WHERE e.post_id = p.id AND e.user_id = :v::uuid) AS mine,
        EXISTS (SELECT 1 FROM bookmarks s WHERE s.post_id = p.id AND s.user_id = :v::uuid) AS saved,
-       (p.author_id = :v::uuid AND p.share_excluded) AS share_excluded`;
+       (p.author_id = :v::uuid AND p.share_excluded) AS share_excluded,
+       ws.days AS author_days, ws.posts AS author_posts, ws.last_post_at::text AS author_last_post_at`;
+
+/**
+ * The author's writing days, published posts and last post as ws, for the
+ * avatar's level and ring. Goes after the users join; uses posts_author_idx.
+ */
+const AUTHOR_STATS = `LEFT JOIN LATERAL (
+         SELECT count(DISTINCT q.local_date) AS days, count(*) AS posts, max(q.created_at) AS last_post_at
+         FROM posts q WHERE q.author_id = p.author_id AND q.status = 'published') ws ON true`;
 
 /** Published, by someone not suspended, and no block either way with the viewer :v. */
 const VISIBLE = `p.status = 'published' AND u.suspended_at IS NULL
@@ -69,6 +80,8 @@ function feedPost(r: Record<string, unknown>): FeedPost {
     editedAt: (r.edited_at as string | null) ?? null,
     // Only ever true on the reader's own posts.
     ...(r.share_excluded ? { shareExcluded: true } : {}),
+    authorLevel: writerLevel(Number(r.author_days ?? 0), Number(r.author_posts ?? 0)),
+    authorLastPostAt: (r.author_last_post_at as string | null) ?? null,
   };
 }
 
@@ -192,6 +205,16 @@ export class AuroraRepository implements Repository {
     return Number(rows[0]?.days ?? 0);
   }
 
+  async writerStats(authorId: string, excludePostId?: string): Promise<WriterStats> {
+    const rows = await this.query(
+      `SELECT count(DISTINCT local_date) AS days, count(*) AS posts FROM posts
+       WHERE author_id = :a::uuid AND status = 'published'
+         AND (CAST(:x AS text) IS NULL OR id <> CAST(:x AS uuid))`,
+      { a: authorId, x: excludePostId ?? null },
+    );
+    return { writingDays: Number(rows[0]?.days ?? 0), posts: Number(rows[0]?.posts ?? 0) };
+  }
+
   async recentBlocks(authorId: string, windowDays: number): Promise<number> {
     const rows = await this.query(
       `SELECT count(*) AS n FROM posts
@@ -258,7 +281,7 @@ export class AuroraRepository implements Repository {
     if (opts.ranked) return this.rankedFeed(viewerId, opts);
     const rows = await this.query(
       `SELECT ${FEED_COLUMNS}
-       FROM posts p JOIN users u ON u.id = p.author_id
+       FROM posts p JOIN users u ON u.id = p.author_id ${AUTHOR_STATS}
        ${opts.saved ? 'JOIN bookmarks bm ON bm.post_id = p.id AND bm.user_id = :v::uuid' : ''}
        WHERE ${VISIBLE}
          AND (CAST(:before AS text) IS NULL OR ${opts.saved ? 'bm.created_at' : 'p.created_at'} < CAST(:before AS timestamptz))
@@ -287,7 +310,7 @@ export class AuroraRepository implements Repository {
          WHERE e.user_id = :v::uuid AND e.created_at > now() - interval '30 days' AND p2.embedding IS NOT NULL
        )
        SELECT ${FEED_COLUMNS}
-       FROM posts p JOIN users u ON u.id = p.author_id CROSS JOIN taste
+       FROM posts p JOIN users u ON u.id = p.author_id ${AUTHOR_STATS} CROSS JOIN taste
        WHERE ${VISIBLE} AND p.created_at > now() - interval '30 days'
        ORDER BY
          (0.5 + coalesce(p.thought_score, 50) / 100.0)
@@ -305,7 +328,7 @@ export class AuroraRepository implements Repository {
   async post(viewerId: string, postId: string): Promise<FeedPost | null> {
     const rows = await this.query(
       `SELECT ${FEED_COLUMNS}
-       FROM posts p JOIN users u ON u.id = p.author_id
+       FROM posts p JOIN users u ON u.id = p.author_id ${AUTHOR_STATS}
        WHERE ${VISIBLE} AND p.id = :p::uuid`,
       { v: viewerId, p: postId },
     );
@@ -362,7 +385,7 @@ export class AuroraRepository implements Repository {
       // Nearest first with LIMIT so the HNSW index does the search, then the distance cut.
       `SELECT * FROM (
          SELECT ${FEED_COLUMNS}, p.embedding <=> CAST(CAST(:emb AS text) AS vector) AS distance
-         FROM posts p JOIN users u ON u.id = p.author_id
+         FROM posts p JOIN users u ON u.id = p.author_id ${AUTHOR_STATS}
          WHERE ${VISIBLE} AND p.embedding IS NOT NULL
          ORDER BY p.embedding <=> CAST(CAST(:emb AS text) AS vector)
          LIMIT :limit
@@ -601,7 +624,7 @@ export class AuroraRepository implements Repository {
   ): Promise<(Profile & { followedByMe: boolean; blockedByMe?: boolean; alertsByMe?: boolean }) | null> {
     const rows = await this.query(
       `SELECT u.id::text, u.handle, u.display_name, u.bio, u.photo_key, u.locale, u.time_zone, u.follow_unlocked,
-              coalesce(w.days, 0) AS days,
+              coalesce(w.days, 0) AS days, coalesce(w.posts, 0) AS posts, w.last_post_at::text AS last_post_at,
               (SELECT count(*) FROM follows f WHERE f.followee_id = u.id AND NOT f.hidden) AS followers,
               (SELECT count(*) FROM follows f WHERE f.follower_id = u.id AND NOT f.hidden) AS following,
               EXISTS (SELECT 1 FROM follows f
@@ -609,7 +632,9 @@ export class AuroraRepository implements Repository {
               EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = :v::uuid AND f.followee_id = u.id
                       AND NOT f.hidden AND f.alerts_since IS NOT NULL) AS alerts,
               EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_id = :v::uuid AND b.blocked_id = u.id) AS blocked
-       FROM users u LEFT JOIN writing_days w ON w.author_id = u.id
+       FROM users u LEFT JOIN LATERAL (
+         SELECT count(DISTINCT q.local_date) AS days, count(*) AS posts, max(q.created_at) AS last_post_at
+         FROM posts q WHERE q.author_id = u.id AND q.status = 'published') w ON true
        WHERE u.id = :u::uuid`,
       { u: userId, v: viewerId },
     );
@@ -624,6 +649,9 @@ export class AuroraRepository implements Repository {
       locale: r.locale as string,
       timeZone: r.time_zone as string,
       writingDays: Number(r.days),
+      postCount: Number(r.posts),
+      level: writerLevel(Number(r.days), Number(r.posts)),
+      lastPostAt: (r.last_post_at as string | null) ?? null,
       followUnlocked: Boolean(r.follow_unlocked),
       followers: Number(r.followers),
       following: Number(r.following),
