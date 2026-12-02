@@ -21,6 +21,8 @@ const SITE = 'https://saenggak.app';
 const NOW = Date.parse('2026-12-01T03:00:00Z');
 const yt: SocialTokens = { youtubeClientId: 'yt-client-123.apps', youtubeClientSecret: 'yt-secret-456' };
 const tk: SocialTokens = { tiktokClientKey: 'tk-key-123456', tiktokClientSecret: 'tk-secret-456' };
+const th: SocialTokens = { threadsAppId: 'threads-app-123', threadsAppSecret: 'threads-secret-456' };
+const ig: SocialTokens = { instagramAppId: 'insta-app-123', instagramAppSecret: 'insta-secret-456' };
 
 /** Answers the token and profile calls the way Google and TikTok do. */
 function fakeFetch(log: string[], over: { token?: Record<string, unknown>; status?: number } = {}) {
@@ -34,6 +36,16 @@ function fakeFetch(log: string[], over: { token?: Record<string, unknown>; statu
     }
     if (url.includes('youtube/v3/channels')) return new Response(JSON.stringify({ items: [{ snippet: { title: '생각 채널' } }] }));
     if (url.includes('user/info')) return new Response(JSON.stringify({ data: { user: { display_name: 'saenggak.app' } } }));
+    if (url.includes('/oauth/access_token')) {
+      // A real id is too big for a JavaScript number, so it is written as Meta sends it.
+      const body = '{"access_token":"short-token-1","user_id":17841400000000001}';
+      // Instagram has answered inside data[0]; Threads flat.
+      return new Response(url.includes('instagram') ? `{"data":[${body}]}` : body);
+    }
+    if (url.includes('.com/access_token') || url.includes('.net/access_token')) {
+      return new Response(JSON.stringify({ access_token: 'long-token-123456789', expires_in: 5183944 }));
+    }
+    if (url.includes('/me?')) return new Response(JSON.stringify({ username: 'saenggak.app' }));
     return new Response('{}', { status: 404 });
   }) as typeof fetch;
 }
@@ -65,6 +77,34 @@ describe('video account sign-in', () => {
     expect(redirectUri(`${SITE}/`, 'tiktok')).toBe('https://saenggak.app/admin/connect/tiktok');
 
     expect(authorizeUrl({}, 'youtube', SITE, ADMIN, NOW)).toBeNull();
+
+    const r = new URL(authorizeUrl(th, 'threads', SITE, ADMIN, NOW)!);
+    expect(r.origin + r.pathname).toBe('https://threads.net/oauth/authorize');
+    expect(r.searchParams.get('scope')).toBe('threads_basic,threads_content_publish');
+    expect(r.searchParams.get('redirect_uri')).toBe('https://saenggak.app/admin/connect/threads');
+    const i = new URL(authorizeUrl(ig, 'instagram', SITE, ADMIN, NOW)!);
+    expect(i.origin + i.pathname).toBe('https://www.instagram.com/oauth/authorize');
+    expect(i.searchParams.get('client_id')).toBe(ig.instagramAppId);
+    expect(i.searchParams.get('scope')).toBe('instagram_business_basic,instagram_business_content_publish');
+  });
+
+  it('keeps a 60-day Meta token, the user id and the username', async () => {
+    const log: string[] = [];
+    const ts = makeState(th.threadsAppSecret!, 'threads', ADMIN, NOW);
+    const t = await finishConnect(th, 'threads', SITE, ADMIN, 'code-t', ts, NOW, fakeFetch(log));
+    expect(t.patch).toEqual({ threadsToken: 'long-token-123456789', threadsUserId: '17841400000000001', threadsAccountName: 'saenggak.app' });
+    expect(log[0]).toMatch(/^POST https:\/\/graph\.threads\.net\/oauth\/access_token .*grant_type=authorization_code/);
+    expect(log[1]).toContain('GET https://graph.threads.net/access_token');
+
+    const is = makeState(ig.instagramAppSecret!, 'instagram', ADMIN, NOW);
+    const i = await finishConnect(ig, 'instagram', SITE, ADMIN, 'code-i#_', is, NOW, fakeFetch([]));
+    expect(i.patch).toEqual({ instagramToken: 'long-token-123456789', instagramUserId: '17841400000000001', instagramAccountName: 'saenggak.app' });
+  });
+
+  it('counts a Meta account set up by hand as connected, and forgets its user id on disconnect', () => {
+    const byHand = { threadsUserId: '1234567890123', threadsToken: 'hand-made-token-123' };
+    expect(accountView(byHand, 'threads', SITE)).toMatchObject({ hasApp: false, connected: true });
+    expect(appPatch(byHand, 'threads', 'threads-app-123', 'threads-secret-456')).toMatchObject({ threadsToken: '', threadsUserId: '' });
   });
 
   it('keeps the refresh token and the channel name from a good code', async () => {
@@ -176,6 +216,8 @@ describe('admin video account routes', () => {
     expect(list.body.accounts.map((a: { channel: string; connected: boolean }) => [a.channel, a.connected])).toEqual([
       ['youtube', true],
       ['tiktok', false],
+      ['threads', false],
+      ['instagram', false],
     ]);
     expect(JSON.stringify(list.body)).not.toContain('yt-secret-456');
     expect(JSON.stringify(list.body)).not.toContain('refresh-123456789');
@@ -187,7 +229,7 @@ describe('admin video account routes', () => {
 
   it('turns away an unknown channel, a missing app and a bad state', async () => {
     const { h } = make();
-    expect(parse(await h(event('POST /admin/videos/accounts/{channel}/start', ch('instagram')))).status).toBe(400);
+    expect(parse(await h(event('POST /admin/videos/accounts/{channel}/start', ch('facebook')))).status).toBe(400);
     expect(parse(await h(event('POST /admin/videos/accounts/{channel}/start', ch('tiktok')))).body).toEqual({ error: 'no_app' });
     const { h: h2 } = make(tk);
     const bad = parse(await h2(event('POST /admin/videos/accounts/{channel}/finish', ch('tiktok', { code: 'c', state: 'x.y' }))));

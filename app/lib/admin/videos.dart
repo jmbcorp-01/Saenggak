@@ -112,10 +112,7 @@ class _VideosPageState extends State<VideosPage> {
   }
 
   Future<void> _accounts() async {
-    await showDialog<void>(
-      context: context,
-      builder: (_) => AdminScope(console: AdminScope.of(context), child: const _AccountsDialog()),
-    );
+    await showVideoAccounts(context);
     if (mounted) _load();
   }
 
@@ -660,6 +657,12 @@ String connectFailure(Object e) => switch (e is ApiException ? e.code : '') {
 
 /// YouTube and TikTok: save the app made in Google Cloud or TikTok for
 /// Developers, then sign in as the account once. Nothing to copy by hand.
+/// The account panel, from any console page (the card promo page opens it too).
+Future<void> showVideoAccounts(BuildContext context) => showDialog<void>(
+  context: context,
+  builder: (_) => AdminScope(console: AdminScope.of(context), child: const _AccountsDialog()),
+);
+
 class _AccountsDialog extends StatefulWidget {
   const _AccountsDialog();
 
@@ -693,7 +696,7 @@ class _AccountsDialogState extends State<_AccountsDialog> {
   Widget build(BuildContext context) {
     final list = _list;
     return AlertDialog(
-      title: Text(t('영상 계정 연결')),
+      title: Text(t('SNS 계정 연결')),
       content: SizedBox(
         width: 520,
         child: list == null
@@ -703,7 +706,7 @@ class _AccountsDialogState extends State<_AccountsDialog> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(t('인스타그램과 스레드는 지금처럼 비밀 값으로 연결해요. 유튜브와 틱톡은 여기서 앱 정보를 넣고 한 번 로그인하면 끝이에요.'), style: SgText.small),
+                    Text(t('앱 정보를 넣고 한 번 로그인하면 끝이에요. 스레드와 인스타그램은 글 카드와 영상 둘 다 여기 연결한 계정으로 올라가요.'), style: SgText.small),
                     for (final a in list) ...[
                       const SizedBox(height: 20),
                       _AccountBlock(key: ValueKey(a.channel), account: a, onChanged: _replace),
@@ -734,7 +737,6 @@ class _AccountBlockState extends State<_AccountBlock> {
   bool _busy = false;
 
   VideoAccount get a => widget.account;
-  bool get _youtube => a.channel == 'youtube';
 
   @override
   void dispose() {
@@ -771,7 +773,7 @@ class _AccountBlockState extends State<_AccountBlock> {
 
   Future<void> _connect() => _run(() async {
     final url = await AdminScope.of(context).backend.startVideoConnect(a.channel);
-    // The same tab: Google or TikTok sends it back to /admin/connect/….
+    // The same tab: Google, TikTok or Meta sends it back to /admin/connect/….
     await launchUrl(url, webOnlyWindowName: '_self');
   });
 
@@ -814,12 +816,12 @@ class _AccountBlockState extends State<_AccountBlock> {
             Text(a.account == null ? t('계정 이름은 읽지 못했어요.') : t('계정: {0}', [a.account!]), style: SgText.meta),
           ],
           const SizedBox(height: 10),
-          Text(
-            _youtube
-                ? t('구글 클라우드의 OAuth 클라이언트에 아래 주소를 "승인된 리디렉션 URI"로 넣어 주세요.')
-                : t('틱톡 개발자 앱의 Login Kit에 아래 주소를 Redirect URI로 넣어 주세요.'),
-            style: SgText.small,
-          ),
+          Text(switch (a.channel) {
+            'youtube' => t('구글 클라우드의 OAuth 클라이언트에 아래 주소를 "승인된 리디렉션 URI"로 넣어 주세요.'),
+            'tiktok' => t('틱톡 개발자 앱의 Login Kit에 아래 주소를 Redirect URI로 넣어 주세요.'),
+            'threads' => t('메타 앱의 Threads API 설정에 아래 주소를 "Redirect Callback URL"로 넣어 주세요.'),
+            _ => t('메타 앱의 "Instagram 로그인으로 API 설정"에 아래 주소를 "OAuth 리디렉션 URI"로 넣어 주세요.'),
+          }, style: SgText.small),
           Row(
             children: [
               Expanded(child: SelectableText(a.redirectUri, style: SgText.meta)),
@@ -838,24 +840,43 @@ class _AccountBlockState extends State<_AccountBlock> {
             TextField(
               key: Key('video-app-id-${a.channel}'),
               controller: _id,
-              decoration: InputDecoration(labelText: _youtube ? t('클라이언트 ID') : t('Client key')),
+              decoration: InputDecoration(
+                labelText: switch (a.channel) {
+                  'youtube' => t('클라이언트 ID'),
+                  'tiktok' => t('Client key'),
+                  'threads' => t('Threads 앱 ID'),
+                  _ => t('Instagram 앱 ID'),
+                },
+              ),
             ),
             const SizedBox(height: 8),
             TextField(
               key: Key('video-app-secret-${a.channel}'),
               controller: _secret,
               obscureText: true,
-              decoration: InputDecoration(labelText: _youtube ? t('클라이언트 보안 비밀번호') : t('Client secret')),
+              decoration: InputDecoration(
+                labelText: switch (a.channel) {
+                  'youtube' => t('클라이언트 보안 비밀번호'),
+                  'tiktok' => t('Client secret'),
+                  'threads' => t('Threads 앱 시크릿 코드'),
+                  _ => t('Instagram 앱 시크릿 코드'),
+                },
+              ),
             ),
           ] else ...[
             const SizedBox(height: 4),
-            Text(t('앱: {0}', [a.clientId ?? '']), style: SgText.small, overflow: TextOverflow.ellipsis),
+            Text(
+              a.clientId == null ? t('앱: 없음 (서버 비밀 값으로 직접 연결됨)') : t('앱: {0}', [a.clientId!]),
+              style: SgText.small,
+              overflow: TextOverflow.ellipsis,
+            ),
           ],
           const SizedBox(height: 8),
-          Text(
-            _youtube ? t('구글 감사를 받기 전에는 올린 영상이 비공개로 잠겨요.') : t('틱톡 앱 심사 전에는 틱톡 앱의 초안함으로 들어가요. 거기서 게시를 눌러 주세요.'),
-            style: SgText.small,
-          ),
+          Text(switch (a.channel) {
+            'youtube' => t('구글 감사를 받기 전에는 올린 영상이 비공개로 잠겨요.'),
+            'tiktok' => t('틱톡 앱 심사 전에는 틱톡 앱의 초안함으로 들어가요. 거기서 게시를 눌러 주세요.'),
+            _ => t('메타 앱에 역할(관리자·테스터)이 있는 우리 계정이면 앱 검수 없이 바로 올라가요. 토큰은 60일짜리이고 매주 자동으로 새로 받아요.'),
+          }, style: SgText.small),
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,

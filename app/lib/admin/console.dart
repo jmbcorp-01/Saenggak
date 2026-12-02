@@ -193,7 +193,7 @@ class AdminConsoleState extends State<AdminConsole> {
     AdminPage.goals => const GoalsPage(),
     AdminPage.targets => const TargetsPage(),
     AdminPage.dashboard => _Wrapped(t('대시보드'), AdminDashboardTab(backend: backend)),
-    AdminPage.promo => _Wrapped(t('홍보'), AdminPromoTab(backend: backend)),
+    AdminPage.promo => _Wrapped(t('홍보'), AdminPromoTab(backend: backend, onAccounts: showVideoAccounts)),
     AdminPage.videos => const VideosPage(),
     AdminPage.questions => _Wrapped(t('오늘의 질문'), AdminQuestionsTab(backend: backend)),
     AdminPage.links => _Wrapped(t('유입 링크'), AdminLinksTab(backend: backend)),
