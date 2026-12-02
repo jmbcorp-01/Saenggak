@@ -31,7 +31,8 @@ export const YOUTUBE_SCOPES = [
 export const YOUTUBE_CHANNELS = 'https://www.googleapis.com/youtube/v3/channels';
 export const TIKTOK_AUTH = 'https://www.tiktok.com/v2/auth/authorize/';
 export const TIKTOK_SCOPES = ['user.info.basic', 'video.upload'];
-export const THREADS_AUTH = 'https://threads.net/oauth/authorize';
+// threads.net now redirects to threads.com without the path, so use threads.com directly.
+export const THREADS_AUTH = 'https://www.threads.com/oauth/authorize';
 export const THREADS_SCOPES = ['threads_basic', 'threads_content_publish'];
 export const INSTAGRAM_AUTH = 'https://www.instagram.com/oauth/authorize';
 export const INSTAGRAM_SCOPES = ['instagram_business_basic', 'instagram_business_content_publish'];
