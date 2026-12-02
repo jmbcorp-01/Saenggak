@@ -139,6 +139,8 @@ export class YouTubePublisher implements VideoPublisher {
 }
 
 export const TIKTOK_API = 'https://open.tiktokapis.com/v2';
+const TIKTOK_STATUS_CHECKS = 8;
+const TIKTOK_STATUS_WAIT_MS = 5_000;
 
 export class TikTokInboxPublisher implements VideoPublisher {
   channel = 'tiktok';
@@ -149,6 +151,8 @@ export class TikTokInboxPublisher implements VideoPublisher {
     /** TikTok may hand back a new refresh token; it must be kept for next time. */
     private readonly saveRefreshToken: (token: string) => Promise<void>,
     private readonly fetchFn: Fetch = fetch,
+    /** Waits between status checks; tests skip the wait. */
+    private readonly sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
   ) {}
 
   private async accessToken(): Promise<string> {
@@ -192,7 +196,35 @@ export class TikTokInboxPublisher implements VideoPublisher {
       signal: AbortSignal.timeout(120_000),
     });
     if (!put.ok) throw new Error(`${put.status} tiktok upload failed`);
+    await this.waitForInbox(token, data.publish_id);
     return data.publish_id;
+  }
+
+  /**
+   * TikTok takes the file and then processes it on its own. Only after that
+   * does the draft reach the account's inbox, so a failure there (a format it
+   * won't take, an account it won't send to) would otherwise go unseen.
+   * Checks for about 40 seconds (the job has 5 minutes for up to 5 videos);
+   * a video still processing then is left to finish.
+   */
+  private async waitForInbox(token: string, publishId: string): Promise<void> {
+    for (let i = 0; i < TIKTOK_STATUS_CHECKS; i++) {
+      await this.sleep(TIKTOK_STATUS_WAIT_MS);
+      const res = await this.fetchFn(`${TIKTOK_API}/post/publish/status/fetch/`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json; charset=UTF-8' },
+        body: JSON.stringify({ publish_id: publishId }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      const body = await jsonOf(res);
+      const err = body.error as { code?: string; message?: string } | undefined;
+      if (!res.ok || (err?.code && err.code !== 'ok')) {
+        throw new Error(`${res.status} tiktok status ${err?.code ?? ''} ${err?.message ?? ''}`.trim());
+      }
+      const d = (body.data ?? {}) as { status?: string; fail_reason?: string };
+      if (d.status === 'FAILED') throw new Error(`tiktok processing failed: ${d.fail_reason ?? 'unknown'}`);
+      if (d.status === 'SEND_TO_USER_INBOX' || d.status === 'PUBLISH_COMPLETE') return;
+    }
   }
 }
 
