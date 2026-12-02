@@ -17,6 +17,7 @@ import { isUuid, json, parseBody, safely, userId, validTimeZone, type Event } fr
  *   PATCH /posts/{id}  { text, session }
  *   PUT   /me          { handle, displayName, bio, locale, timeZone }
  *   PUT   /me/photo    { jpeg: base64 }  one clear human face, taken with the camera
+ *   DELETE /me/photo   back to the drawn avatar (no filter; here beside its PUT)
  * Posts run the full check: length, hand typing, content filter. The writer's
  * day comes from their profile's time zone; a localDate sent by older apps is ignored.
  */
@@ -25,6 +26,8 @@ export type WriteDeps = PublishDeps & PhotoDeps;
 export const writeHandler = (deps: WriteDeps) =>
   safely(async (event: Event) => {
     const me = userId(event);
+    // Taking one's own photo down is always allowed, suspended or not.
+    if (event.routeKey === 'DELETE /me/photo') return removePhoto(deps, me);
     const posting = event.routeKey !== 'PUT /me' && event.routeKey !== 'PUT /me/photo';
     // Both lookups at once: they are independent and each is a database round trip.
     const [suspended, activity] = await Promise.all([
@@ -130,6 +133,13 @@ async function putPhoto(deps: WriteDeps, event: Event) {
     case 'saved':
       return json(200, await myProfile(deps.repo, me));
   }
+}
+
+async function removePhoto(deps: WriteDeps, me: string) {
+  const set = await deps.repo.setPhoto(me, null);
+  if (!set) return json(409, { error: 'profile_required' });
+  if (set.previous) await deps.photoStore.remove(set.previous);
+  return json(200, await myProfile(deps.repo, me));
 }
 
 let live: WriteDeps | undefined;

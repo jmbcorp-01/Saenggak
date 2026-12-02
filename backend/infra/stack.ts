@@ -361,6 +361,7 @@ export class SaenggakStack extends Stack {
       ['/me', M.PUT, writeIntegration],
       ['/me', M.DELETE, apiIntegration],
       ['/me/photo', M.PUT, writeIntegration],
+      ['/me/photo', M.DELETE, writeIntegration],
       ['/users/{id}', M.GET, apiIntegration],
       ['/users/{id}/follow', M.PUT, apiIntegration],
       ['/users/{id}/follow', M.DELETE, apiIntegration],

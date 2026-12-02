@@ -916,4 +916,14 @@ const english = <String, String>{
   '버전은 1.0.4처럼 숫자와 점으로 적어 주세요.': 'Write versions as numbers and dots, like 1.0.4.',
   '꼭 필요한 버전은 최신 버전보다 높을 수 없어요.': 'The required version cannot be above the latest.',
   '앱 버전을 저장했어요. 앱을 다시 열 때부터 적용돼요.': 'Saved. It applies the next time the app opens.',
+  // Taking one's own photo down
+  '프로필 사진을 지울까요?': 'Remove your profile photo?',
+  '사진 대신 글을 쓸수록 자라는 기본 아바타가 보여요. 사진은 언제든 다시 찍을 수 있어요.':
+      'Your drawn avatar, which grows as you write, shows instead. You can take a photo again anytime.',
+  '지우기': 'Remove',
+  '프로필 사진을 지웠어요.': 'Profile photo removed.',
+  '사진을 지우지 못했어요. 잠시 뒤 다시 해 주세요.': "Couldn't remove the photo. Please try again in a moment.",
+  '사진 지우고 기본 아바타로': 'Remove photo and use the drawn avatar',
+  '프로필 사진 지우기': 'Remove profile photo',
+  '기본 아바타로 돌아가요': 'Go back to the drawn avatar',
 };

@@ -244,3 +244,61 @@ class _PhotoCaptureScreenState extends State<PhotoCaptureScreen> with WidgetsBin
     );
   }
 }
+
+/// Asks first, then takes the reader's photo down so the drawn avatar shows
+/// again. Returns whether it was removed.
+Future<bool> removeMyPhoto(BuildContext context, AppState state) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(t('프로필 사진을 지울까요?')),
+      content: Text(t('사진 대신 글을 쓸수록 자라는 기본 아바타가 보여요. 사진은 언제든 다시 찍을 수 있어요.')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(t('취소'))),
+        FilledButton(
+          key: const Key('photo-remove-confirm'),
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(t('지우기')),
+        ),
+      ],
+    ),
+  );
+  if (ok != true || !context.mounted) return false;
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    await state.removeMyPhoto();
+    messenger.showSnackBar(SnackBar(content: Text(t('프로필 사진을 지웠어요.'))));
+    return true;
+  } catch (_) {
+    messenger.showSnackBar(SnackBar(content: Text(t('사진을 지우지 못했어요. 잠시 뒤 다시 해 주세요.'))));
+    return false;
+  }
+}
+
+/// What the camera button on the reader's own profile offers once a photo is
+/// set: take a new one, or go back to the drawn avatar.
+enum PhotoChoice { retake, remove }
+
+Future<PhotoChoice?> askPhotoChoice(BuildContext context) => showModalBottomSheet<PhotoChoice>(
+  context: context,
+  useRootNavigator: true,
+  builder: (context) => SafeArea(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ListTile(
+          key: const Key('photo-retake'),
+          leading: const Icon(Icons.photo_camera_outlined),
+          title: Text(t('프로필 사진 다시 찍기')),
+          onTap: () => Navigator.pop(context, PhotoChoice.retake),
+        ),
+        ListTile(
+          key: const Key('photo-remove'),
+          leading: const Icon(Icons.no_photography_outlined),
+          title: Text(t('사진 지우고 기본 아바타로')),
+          onTap: () => Navigator.pop(context, PhotoChoice.remove),
+        ),
+      ],
+    ),
+  ),
+);

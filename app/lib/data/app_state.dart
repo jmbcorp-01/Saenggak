@@ -489,6 +489,13 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Back to the drawn avatar.
+  Future<void> removeMyPhoto() async {
+    me = await backend.removeMyPhoto();
+    _showMyProfileOnPosts();
+    notifyListeners();
+  }
+
   /// Puts the reader's current name, handle and photo on their posts already
   /// loaded, so a profile change shows everywhere at once instead of after
   /// the next reload.

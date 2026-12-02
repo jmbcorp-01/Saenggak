@@ -247,6 +247,10 @@ describe.skipIf(!url)('AuroraRepository on Postgres', () => {
     expect(await repo.setPhoto(A, 'photos/a/2.jpg')).toEqual({ previous: 'photos/a/1.jpg' });
     expect((await repo.profile(A, B))?.photoKey).toBe('photos/a/2.jpg');
     expect(await repo.setPhoto('dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'x')).toBeNull();
+    // Taken down, back to the drawn avatar.
+    expect(await repo.setPhoto(A, null)).toEqual({ previous: 'photos/a/2.jpg' });
+    expect((await repo.profile(A, B))?.photoKey).toBeNull();
+    expect(await repo.setPhoto(A, 'photos/a/2.jpg')).toEqual({ previous: null });
   });
 
   it('counts published posts up to a limit', async () => {

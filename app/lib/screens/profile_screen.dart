@@ -124,6 +124,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (await blockFlow(context, widget.state, userId: user.id, handle: user.handle)) await _load();
   }
 
+  Future<void> _photoButton() async {
+    if (widget.state.me?.photoUrl == null) return _takePhoto();
+    final choice = await askPhotoChoice(context);
+    if (!mounted) return;
+    switch (choice) {
+      case PhotoChoice.retake:
+        await _takePhoto();
+      case PhotoChoice.remove:
+        await removeMyPhoto(context, widget.state);
+      case null:
+    }
+  }
+
   Future<void> _takePhoto() async {
     final saved = await Navigator.of(
       context,
@@ -196,7 +209,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         color: SgColors.ink,
                         shape: CircleBorder(side: BorderSide(color: SgColors.surface, width: 2)),
                         child: IconButton(
-                          onPressed: _takePhoto,
+                          key: const Key('photo-button'),
+                          onPressed: _photoButton,
                           tooltip: profile.photoUrl == null ? t('프로필 사진 찍기') : t('프로필 사진 다시 찍기'),
                           icon: Icon(Icons.photo_camera_outlined, size: 18, color: SgColors.onInk),
                           constraints: const BoxConstraints.tightFor(width: 44, height: 44),

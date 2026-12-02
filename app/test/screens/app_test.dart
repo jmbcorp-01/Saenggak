@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saenggak/api/backend.dart';
@@ -261,6 +263,27 @@ void main() {
     await openHome(tester, state);
     await tester.tap(find.byTooltip('프로필').first);
     await tester.pumpAndSettle();
+    expect(find.byTooltip('프로필 사진 찍기'), findsOneWidget);
+  });
+
+  testWidgets('a photo can be taken down, back to the drawn avatar', (tester) async {
+    final backend = DemoBackend();
+    final state = AppState(backend: backend);
+    await openHome(tester, state);
+    await state.setPhoto(Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE0]));
+    await tester.tap(find.byTooltip('프로필').first);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('프로필 사진 다시 찍기'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('photo-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('photo-remove')));
+    await tester.pumpAndSettle();
+    expect(find.text('프로필 사진을 지울까요?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('photo-remove-confirm')));
+    await tester.pumpAndSettle();
+    expect(state.me!.photoUrl, isNull);
+    expect(find.text('프로필 사진을 지웠어요.'), findsOneWidget);
     expect(find.byTooltip('프로필 사진 찍기'), findsOneWidget);
   });
 }

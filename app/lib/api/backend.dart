@@ -34,6 +34,9 @@ abstract class Backend {
   /// `no_face`, `many_faces`, `unclear`, `inappropriate` or `bad_image`.
   Future<Profile> setPhoto(Uint8List jpeg);
 
+  /// Takes the reader's own photo down, back to the drawn avatar.
+  Future<Profile> removeMyPhoto();
+
   Future<Profile> user(String id);
 
   /// Ends the session on this device.

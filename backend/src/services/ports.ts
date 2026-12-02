@@ -234,7 +234,8 @@ export interface Repository {
   isSuspended(userId: string): Promise<boolean>;
 
   /** Sets the profile photo and returns the key of the one it replaced. */
-  setPhoto(userId: string, photoKey: string): Promise<{ previous: string | null } | null>;
+  /** Sets the photo, or with null goes back to the drawn avatar. Null when there is no profile. */
+  setPhoto(userId: string, photoKey: string | null): Promise<{ previous: string | null } | null>;
 
   /** Creates or updates the signed-in user's profile. */
   saveProfile(userId: string, input: ProfileInput): Promise<'ok' | 'handle_taken'>;

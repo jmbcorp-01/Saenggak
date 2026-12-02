@@ -84,7 +84,13 @@ class DemoBackend implements Backend {
     if (jpeg.length < 3 || jpeg[0] != 0xFF || jpeg[1] != 0xD8 || jpeg[2] != 0xFF) {
       throw const ApiException(400, 'bad_image');
     }
-    _me = Profile(
+    return _me = _mine(photoUrl: 'data:image/jpeg;base64,${base64Encode(jpeg)}');
+  }
+
+  @override
+  Future<Profile> removeMyPhoto() async => _me = _mine(photoUrl: null);
+
+  Profile _mine({required String? photoUrl}) => Profile(
       id: _me.id,
       handle: _me.handle,
       displayName: _me.displayName,
@@ -98,10 +104,8 @@ class DemoBackend implements Backend {
       followUnlocked: _me.followUnlocked,
       isMe: true,
       isAdmin: _me.isAdmin,
-      photoUrl: 'data:image/jpeg;base64,${base64Encode(jpeg)}',
+      photoUrl: photoUrl,
     );
-    return _me;
-  }
 
   @override
   Future<void> signOut() async {}

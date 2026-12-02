@@ -584,7 +584,7 @@ export class AuroraRepository implements Repository {
     return Boolean(rows[0]?.s);
   }
 
-  async setPhoto(userId: string, photoKey: string): Promise<{ previous: string | null } | null> {
+  async setPhoto(userId: string, photoKey: string | null): Promise<{ previous: string | null } | null> {
     const rows = await this.query(
       `UPDATE users u SET photo_key = :k
        FROM (SELECT id, photo_key FROM users WHERE id = :u::uuid FOR UPDATE) old

@@ -281,6 +281,20 @@ describe('PUT /me/photo', () => {
     expect(parse(await write(event('PUT /me/photo', { body: JSON.stringify({ jpeg: png }) }))).status).toBe(400);
     expect(parse(await write(event('PUT /me/photo', { body: JSON.stringify({ jpeg: jpeg('face') }) }))).status).toBe(409);
   });
+
+  it('takes the photo down and its file, back to the drawn avatar, even while suspended', async () => {
+    const { repo, write, stored } = setup();
+    await write(event('PUT /me', { body: profile }));
+    await write(event('PUT /me/photo', { body: JSON.stringify({ jpeg: jpeg('face') }) }));
+    expect(stored.size).toBe(1);
+    repo.suspended.add(U1);
+    const r = parse(await write(event('DELETE /me/photo')));
+    expect(r.status).toBe(200);
+    expect(r.body.photoUrl).toBeNull();
+    expect(stored.size).toBe(0);
+    // Again is fine: there is nothing left to remove.
+    expect(parse(await write(event('DELETE /me/photo'))).status).toBe(200);
+  });
 });
 
 describe('GET /feed', () => {
