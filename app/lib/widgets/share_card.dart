@@ -131,9 +131,13 @@ class ShareCard extends StatelessWidget {
                   // The words keep their width and shrink to fit, so a long
                   // thought never runs into the lines under it.
                   child: LayoutBuilder(
-                    builder: (context, area) => Center(
+                    // Left-aligned at full width: a post of short lines starts at
+                    // the same edge as the mark instead of floating in the middle.
+                    builder: (context, area) => Align(
+                      alignment: Alignment.centerLeft,
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
                         child: SizedBox(
                           width: area.maxWidth,
                           child: Text(
