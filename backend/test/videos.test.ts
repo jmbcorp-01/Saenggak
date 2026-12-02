@@ -300,12 +300,48 @@ describe('video publishers', () => {
       (c) => (c.url === 'https://s.app/v.mp4' ? new Response(new Uint8Array([1, 2, 3, 4])) : undefined),
       (c) => (c.url.endsWith('/inbox/video/init/') ? ok({ data: { publish_id: 'pub1', upload_url: 'https://tt/up' } }) : undefined),
       (c) => (c.url === 'https://tt/up' ? new Response(null, { status: 201 }) : undefined),
+      (c) => (c.url.endsWith('/status/fetch/') ? ok({ data: { status: 'SEND_TO_USER_INBOX' }, error: { code: 'ok' } }) : undefined),
     ]);
-    const p = new TikTokInboxPublisher('key-123456789', 'secret-123456', 'rt-old', async (t) => void saved.push(t), fn);
+    const p = new TikTokInboxPublisher('key-123456789', 'secret-123456', 'rt-old', async (t) => void saved.push(t), fn, async () => {});
     expect(await p.publishVideo({ videoUrl: 'https://s.app/v.mp4', caption: 'c', title: 't' })).toBe('pub1');
     expect(saved).toEqual(['rt-new']);
     const put = calls.find((c) => c.url === 'https://tt/up')!;
     expect((put.init?.headers as Record<string, string>)['content-range']).toBe('bytes 0-3/4');
+    const status = calls.find((c) => c.url.endsWith('/status/fetch/'))!;
+    expect(JSON.parse(String(status.init?.body))).toEqual({ publish_id: 'pub1' });
+  });
+
+  it('TikTok reports why its own processing failed', async () => {
+    let checks = 0;
+    const { fn } = fakeFetch([
+      (c) => (c.url.endsWith('/oauth/token/') ? ok({ access_token: 'at', refresh_token: 'rt-old' }) : undefined),
+      (c) => (c.url === 'https://s.app/v.mp4' ? new Response(new Uint8Array([1, 2])) : undefined),
+      (c) => (c.url.endsWith('/inbox/video/init/') ? ok({ data: { publish_id: 'pub2', upload_url: 'https://tt/up' } }) : undefined),
+      (c) => (c.url === 'https://tt/up' ? new Response(null, { status: 201 }) : undefined),
+      (c) =>
+        c.url.endsWith('/status/fetch/')
+          ? ok({ data: ++checks < 2 ? { status: 'PROCESSING_UPLOAD' } : { status: 'FAILED', fail_reason: 'file_format_check_failed' } })
+          : undefined,
+    ]);
+    const p = new TikTokInboxPublisher('key-123456789', 'secret-123456', 'rt-old', async () => {}, fn, async () => {});
+    await expect(p.publishVideo({ videoUrl: 'https://s.app/v.mp4', caption: 'c', title: 't' })).rejects.toThrow(
+      'tiktok processing failed: file_format_check_failed',
+    );
+    expect(checks).toBe(2);
+  });
+
+  it('TikTok leaves a video still processing to finish', async () => {
+    let checks = 0;
+    const { fn } = fakeFetch([
+      (c) => (c.url.endsWith('/oauth/token/') ? ok({ access_token: 'at' }) : undefined),
+      (c) => (c.url === 'https://s.app/v.mp4' ? new Response(new Uint8Array([1])) : undefined),
+      (c) => (c.url.endsWith('/inbox/video/init/') ? ok({ data: { publish_id: 'pub3', upload_url: 'https://tt/up' } }) : undefined),
+      (c) => (c.url === 'https://tt/up' ? new Response(null, { status: 201 }) : undefined),
+      (c) => (c.url.endsWith('/status/fetch/') ? (checks++, ok({ data: { status: 'PROCESSING_DOWNLOAD' } })) : undefined),
+    ]);
+    const p = new TikTokInboxPublisher('key-123456789', 'secret-123456', 'rt-old', async () => {}, fn, async () => {});
+    expect(await p.publishVideo({ videoUrl: 'https://s.app/v.mp4', caption: 'c', title: 't' })).toBe('pub3');
+    expect(checks).toBe(8);
   });
 
   it('uses only the accounts with their keys', () => {
