@@ -694,6 +694,13 @@ const english = <String, String>{
   '모이는 곳 찾기': "Find where they gather",
   '지금은 Claude 제안만 나와요. 위의 [검색 키]에 YouTube나 네이버 키를 넣으면 실제 채널과 카페를 숫자와 함께 찾아요.': "Only Claude's suggestions for now. Add a YouTube or Naver key under [Search keys] above to find real channels and cafes with their numbers.",
   '검색 키': "Search keys",
+  '이 토큰으로 올릴 수 있는 인스타그램 계정을 찾지 못했어요. 토큰을 다시 복사해 주세요.':
+      "No Instagram account can be posted to with this token. Copy it again.",
+  '메타 앱 대시보드에서 만든 토큰을 붙여 넣어 주세요.': "Paste the token made in the Meta app dashboard.",
+  '{0} 연결됨': "{0} connected",
+  '새 메타 앱이라 "통합 로그인(Unified login)"만 보이면: 앱 대시보드의 Instagram API → "2. 액세스 토큰 생성"에서 만든 토큰을 아래에 붙여 넣으세요. 이 토큰은 만료되지 않아요.': "If your new Meta app only offers \"Unified login\": paste the token made under Instagram API → \"2. Generate access tokens\" in the app dashboard. It never expires.",
+  '액세스 토큰': "Access token",
+  '토큰으로 연결': "Connect with token",
   '켜짐': "On",
   '꺼짐': "Off",
   '끄기': "Turn off",

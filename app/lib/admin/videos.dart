@@ -652,6 +652,7 @@ String connectFailure(Object e) => switch (e is ApiException ? e.code : '') {
   'no_refresh_token' => t('계정이 오래 쓸 수 있는 허가를 주지 않았어요. 다시 연결해 주세요.'),
   'exchange_failed' => t('구글이나 틱톡이 연결을 거절했어요. 앱 정보와 등록한 주소가 맞는지 확인해 주세요.'),
   'no_app' => t('먼저 앱 정보를 저장해 주세요.'),
+  'bad_token' => t('이 토큰으로 올릴 수 있는 인스타그램 계정을 찾지 못했어요. 토큰을 다시 복사해 주세요.'),
   _ => failure(e),
 };
 
@@ -733,6 +734,7 @@ class _AccountBlock extends StatefulWidget {
 class _AccountBlockState extends State<_AccountBlock> {
   late final _id = TextEditingController(text: widget.account.clientId ?? '');
   final _secret = TextEditingController();
+  final _token = TextEditingController();
   late bool _editing = !widget.account.hasApp;
   bool _busy = false;
 
@@ -742,6 +744,7 @@ class _AccountBlockState extends State<_AccountBlock> {
   void dispose() {
     _id.dispose();
     _secret.dispose();
+    _token.dispose();
     super.dispose();
   }
 
@@ -769,6 +772,19 @@ class _AccountBlockState extends State<_AccountBlock> {
     setState(() => _editing = false);
     widget.onChanged(next);
     toast(context, t('앱 정보를 저장했어요. 이제 연결하기를 눌러 주세요.'));
+  });
+
+  Future<void> _saveToken() => _run(() async {
+    final token = _token.text.trim();
+    if (token.length < 20) {
+      toast(context, t('메타 앱 대시보드에서 만든 토큰을 붙여 넣어 주세요.'));
+      return;
+    }
+    final next = await AdminScope.of(context).backend.saveInstagramToken(token);
+    if (!mounted) return;
+    _token.clear();
+    widget.onChanged(next);
+    toast(context, t('{0} 연결됨', [videoChannelName(a.channel)]));
   });
 
   Future<void> _connect() => _run(() async {
@@ -877,6 +893,34 @@ class _AccountBlockState extends State<_AccountBlock> {
             'tiktok' => t('틱톡 앱 심사 전에는 틱톡 앱의 초안함으로 들어가요. 거기서 게시를 눌러 주세요.'),
             _ => t('메타 앱에 역할(관리자·테스터)이 있는 우리 계정이면 앱 검수 없이 바로 올라가요. 토큰은 60일짜리이고 매주 자동으로 새로 받아요.'),
           }, style: SgText.small),
+          if (a.channel == 'instagram') ...[
+            const SizedBox(height: 12),
+            Text(
+              t(
+                '새 메타 앱이라 "통합 로그인(Unified login)"만 보이면: 앱 대시보드의 Instagram API → "2. 액세스 토큰 생성"에서 만든 토큰을 아래에 붙여 넣으세요. 이 토큰은 만료되지 않아요.',
+              ),
+              style: SgText.small,
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    key: const Key('video-token-instagram'),
+                    controller: _token,
+                    obscureText: true,
+                    decoration: InputDecoration(labelText: t('액세스 토큰')),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton(
+                  key: const Key('video-token-save-instagram'),
+                  onPressed: _busy ? null : _saveToken,
+                  child: Text(t('토큰으로 연결')),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,

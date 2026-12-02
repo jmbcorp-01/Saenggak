@@ -422,6 +422,7 @@ export class SaenggakStack extends Stack {
       ['/admin/videos/accounts/{channel}/app', M.PUT, adminIntegration],
       ['/admin/videos/accounts/{channel}/start', M.POST, adminIntegration],
       ['/admin/videos/accounts/{channel}/finish', M.POST, adminIntegration],
+      ['/admin/videos/accounts/{channel}/token', M.PUT, adminIntegration],
       ['/me/sharing', M.GET, growthIntegration],
       ['/me/sharing', M.PUT, growthIntegration],
       ['/posts/{id}/sharing', M.PUT, growthIntegration],

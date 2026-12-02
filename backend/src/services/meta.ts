@@ -38,10 +38,18 @@ export interface SocialTokens {
   instagramAppId?: string;
   instagramAppSecret?: string;
   instagramAccountName?: string;
+  /**
+   * Which Graph host the Instagram token is for: graph.facebook.com for a
+   * system-user token from Meta's unified login (new apps, never expires),
+   * otherwise graph.instagram.com (Instagram login, 60 days).
+   */
+  instagramApi?: string;
 }
 
 export const THREADS_API = 'https://graph.threads.net/v1.0';
 export const INSTAGRAM_API = 'https://graph.instagram.com/v23.0';
+export const INSTAGRAM_FB_API = 'https://graph.facebook.com/v23.0';
+export const instagramApiOf = (t: SocialTokens) => (t.instagramApi === INSTAGRAM_FB_API ? INSTAGRAM_FB_API : INSTAGRAM_API);
 
 export type Fetch = typeof fetch;
 
@@ -93,11 +101,12 @@ export class InstagramPublisher implements Publisher {
     private readonly userId: string,
     private readonly token: string,
     private readonly fetchFn: Fetch = fetch,
+    private readonly api = INSTAGRAM_API,
   ) {}
 
   async publish(post: { text: string; imageUrl: string | null }): Promise<string> {
     if (!post.imageUrl) throw new Error('instagram needs an image');
-    const container = await call(this.fetchFn, `${INSTAGRAM_API}/${this.userId}/media`, {
+    const container = await call(this.fetchFn, `${this.api}/${this.userId}/media`, {
       image_url: post.imageUrl,
       caption: post.text,
       access_token: this.token,
@@ -105,7 +114,7 @@ export class InstagramPublisher implements Publisher {
     // The image is fetched and processed first; publishing too early fails.
     for (let attempt = 0; ; attempt++) {
       try {
-        const done = await call(this.fetchFn, `${INSTAGRAM_API}/${this.userId}/media_publish`, {
+        const done = await call(this.fetchFn, `${this.api}/${this.userId}/media_publish`, {
           creation_id: String(container.id),
           access_token: this.token,
         });
@@ -126,7 +135,7 @@ export function publishersFrom(tokens: SocialTokens, fetchFn: Fetch = fetch): Pu
     list.push(new ThreadsPublisher(tokens.threadsUserId, tokens.threadsToken, fetchFn));
   }
   if (usable(tokens.instagramUserId) && usable(tokens.instagramToken)) {
-    list.push(new InstagramPublisher(tokens.instagramUserId, tokens.instagramToken, fetchFn));
+    list.push(new InstagramPublisher(tokens.instagramUserId, tokens.instagramToken, fetchFn, instagramApiOf(tokens)));
   }
   return list;
 }
@@ -145,7 +154,8 @@ export async function refreshTokens(tokens: SocialTokens, fetchFn: Fetch = fetch
       console.error('threads token refresh failed', e);
     }
   }
-  if (usable(tokens.instagramToken)) {
+  // A system-user token from unified login never expires and has no refresh.
+  if (usable(tokens.instagramToken) && instagramApiOf(tokens) === INSTAGRAM_API) {
     try {
       const r = await call(fetchFn, 'https://graph.instagram.com/refresh_access_token', {
         grant_type: 'ig_refresh_token',

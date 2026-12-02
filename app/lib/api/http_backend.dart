@@ -612,4 +612,8 @@ class HttpBackend implements Backend {
   @override
   Future<VideoAccount> disconnectVideoAccount(String channel) async =>
       _account(_ok(await _send('DELETE', 'admin/videos/accounts/$channel')));
+
+  @override
+  Future<VideoAccount> saveInstagramToken(String token) async =>
+      _account(_ok(await _send('PUT', 'admin/videos/accounts/instagram/token', body: {'token': token})));
 }

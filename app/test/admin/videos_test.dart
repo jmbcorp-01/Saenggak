@@ -151,6 +151,21 @@ void main() {
     expect((await backend.videoAccounts()).first.connected, isFalse);
   });
 
+  testWidgets('connects Instagram with a token pasted from a unified-login app', (tester) async {
+    final backend = DemoBackend();
+    await openConsole(tester, backend);
+    await go(tester, 'videos');
+    await tester.tap(find.byKey(const Key('video-accounts')));
+    await tester.pumpAndSettle();
+    final field = find.byKey(const Key('video-token-instagram'));
+    await tester.ensureVisible(field);
+    await tester.enterText(field, 'EAAsystemusertoken1234567890');
+    await tester.tap(find.byKey(const Key('video-token-save-instagram')));
+    await tester.pumpAndSettle();
+    expect(find.text('계정: saenggak80'), findsOneWidget);
+    expect((await backend.videoAccounts()).firstWhere((a) => a.channel == 'instagram').connected, isTrue);
+  });
+
   testWidgets('says so when the sign-in was turned down or ran out', (tester) async {
     final backend = DemoBackend();
     await backend.saveVideoApp('tiktok', clientId: 'aw1234567', clientSecret: 'secret-123');
