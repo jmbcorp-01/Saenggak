@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../l10n/l10n.dart';
 import '../models/admin.dart';
-import '../models/post.dart' show avatarPalette;
 import '../models/social.dart' show reportReasons;
 import '../theme/tokens.dart';
 import '../widgets/post_tile.dart' show Avatar;
@@ -148,12 +147,7 @@ class _UserDetailPanelState extends State<UserDetailPanel> {
       children: [
         Row(
           children: [
-            Avatar(
-              initial: u.displayName.isEmpty ? '?' : u.displayName.substring(0, 1),
-              color: avatarPalette[u.id.hashCode.abs() % avatarPalette.length],
-              photoUrl: u.photoUrl,
-              size: 56,
-            ),
+            Avatar(seed: u.id, photoUrl: u.photoUrl, size: 56),
             const SizedBox(width: 16),
             Expanded(
               child: Column(

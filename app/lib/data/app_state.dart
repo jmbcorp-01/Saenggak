@@ -409,7 +409,13 @@ class AppState extends ChangeNotifier {
     if (outcome is Rejected && outcome.reason != RejectReason.blocked) return;
     final current = me;
     if (outcome is Published && current != null) {
-      me = current.copyWith(writingDays: outcome.writingDays, followUnlocked: outcome.followUnlocked);
+      me = current.copyWith(
+        writingDays: outcome.writingDays,
+        followUnlocked: outcome.followUnlocked,
+        postCount: outcome.postCount,
+        level: outcome.level,
+        lastPostAt: DateTime.now(),
+      );
       notifyListeners();
     }
     try {

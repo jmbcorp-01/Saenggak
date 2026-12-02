@@ -4,7 +4,7 @@ import '../core/nav.dart';
 import '../core/push.dart';
 import '../data/app_state.dart';
 import '../l10n/l10n.dart';
-import '../models/post.dart' show avatarPalette, timeAgo;
+import '../models/post.dart' show timeAgo;
 import '../theme/tokens.dart';
 import '../widgets/post_tile.dart' show Avatar;
 import 'post_screen.dart';
@@ -45,11 +45,7 @@ class NotificationsScreen extends StatelessWidget {
                       _ => t('님이 내 생각에 공감했어요.'),
                     };
                     return ListTile(
-                      leading: Avatar(
-                        initial: n.actorName.isEmpty ? '?' : n.actorName.substring(0, 1),
-                        color: avatarPalette[n.actorId.hashCode.abs() % avatarPalette.length],
-                        photoUrl: n.actorPhotoUrl,
-                      ),
+                      leading: Avatar(seed: n.actorId, photoUrl: n.actorPhotoUrl),
                       title: Text.rich(
                         TextSpan(
                           children: [

@@ -6,6 +6,8 @@ import '../theme/tokens.dart';
 import '../widgets/post_tile.dart';
 import '../widgets/share_card.dart';
 import '../widgets/symbol_mark.dart';
+import '../models/profile.dart';
+import '../widgets/writer_level_ui.dart';
 import 'profile_screen.dart';
 
 /// Shown right after posting, and only then: how many people had a similar
@@ -20,6 +22,7 @@ class PublishResultScreen extends StatelessWidget {
     this.daysToFollow = 10,
     this.authorName,
     this.inviteUrl,
+    this.me,
   });
 
   final Published outcome;
@@ -31,8 +34,35 @@ class PublishResultScreen extends StatelessWidget {
   final String? authorName;
   final Future<String?> Function()? inviteUrl;
 
+  /// The writer, for the level-up sheet when this post raised the level.
+  final Profile? me;
+
   @override
   Widget build(BuildContext context) {
+    final me = this.me;
+    return _LevelUpOnce(
+      show: outcome.levelUp && me != null && outcome.level != null,
+      onShow: (context) {
+        final writer = me!.copyWith(
+          writingDays: outcome.writingDays,
+          postCount: outcome.postCount,
+          level: outcome.level,
+          lastPostAt: DateTime.now(),
+        );
+        showLevelUp(
+          context,
+          seed: writer.id,
+          level: outcome.level!,
+          writingDays: outcome.writingDays,
+          posts: outcome.postCount ?? writer.postCount,
+          onGuide: () => showLevelGuide(context, writer),
+        );
+      },
+      child: _scaffold(context),
+    );
+  }
+
+  Widget _scaffold(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: SgColors.surface,
@@ -246,4 +276,54 @@ List<InlineSpan> highlightPhrases(String body, List<String> phrases) {
   }
   if (pos < body.length) spans.add(TextSpan(text: body.substring(pos)));
   return spans;
+}
+
+/// Opens the level-up sheet once, after the result screen is on screen.
+class _LevelUpOnce extends StatefulWidget {
+  const _LevelUpOnce({required this.show, required this.onShow, required this.child});
+
+  final bool show;
+  final void Function(BuildContext context) onShow;
+  final Widget child;
+
+  @override
+  State<_LevelUpOnce> createState() => _LevelUpOnceState();
+}
+
+class _LevelUpOnceState extends State<_LevelUpOnce> {
+  Animation<double>? _route;
+  var _shown = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!widget.show || _shown || _route != null) return;
+    // After the page transition, so the sheet rises over the result.
+    _route = ModalRoute.of(context)?.animation;
+    if (_route == null || _route!.isCompleted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _open());
+    } else {
+      _route!.addStatusListener(_status);
+    }
+  }
+
+  void _status(AnimationStatus s) {
+    if (s.isCompleted) _open();
+  }
+
+  void _open() {
+    _route?.removeStatusListener(_status);
+    if (_shown || !mounted) return;
+    _shown = true;
+    widget.onShow(context);
+  }
+
+  @override
+  void dispose() {
+    _route?.removeStatusListener(_status);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

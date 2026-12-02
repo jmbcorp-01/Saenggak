@@ -161,3 +161,20 @@ describe('publishPost', () => {
     expect(await repo.recentBlocks('u1')).toBe(0);
   });
 });
+
+describe('writer level on publish', () => {
+  it('reports a level-up only on the post that crosses the step', async () => {
+    const { repo, deps } = setup();
+    // 9 posts on 6 earlier days; today makes 7 days and 10 posts, which is 새싹.
+    for (let i = 0; i < 9; i++) {
+      repo.posts.push({
+        id: `old${i}`, authorId: 'u1', body: 'x', lang: 'ko', typingMs: 1, localDate: `2026-11-1${i % 6}`,
+        status: 'published', session: {} as never, issues: [],
+      });
+    }
+    const first = await publishPost(deps, { authorId: 'u1', text: TEXT, session: humanSession(TEXT) });
+    expect(first).toMatchObject({ kind: 'published', postCount: 10, writingDays: 7, level: 2, levelUp: true });
+    const second = await publishPost(deps, { authorId: 'u1', text: `${TEXT} 다시`, session: humanSession(`${TEXT} 다시`) });
+    expect(second).toMatchObject({ kind: 'published', postCount: 11, level: 2, levelUp: false });
+  });
+});

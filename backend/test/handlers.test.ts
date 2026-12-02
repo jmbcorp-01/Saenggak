@@ -287,6 +287,7 @@ describe('GET /feed', () => {
   const item = (id: string, lang: string): FeedPost => ({
     id, authorId: 'a', authorHandle: 'a', authorName: 'A', photoKey: null, body: `body ${id}`, lang,
     typingMs: 1000, empathyCount: 0, empathizedByMe: false, bookmarkedByMe: false, createdAt: '2026-11-25T00:00:00Z', editedAt: null,
+    authorLevel: 1, authorLastPostAt: null,
   });
 
   it('translates other-language posts once and caches them', async () => {
@@ -417,6 +418,7 @@ describe('the 추천 feed, search, bookmarks and export', () => {
   const item = (id: string, authorId: string): FeedPost => ({
     id, authorId, authorHandle: 'a', authorName: 'A', photoKey: null, body: `body ${id}`, lang: 'en',
     typingMs: 1000, empathyCount: 0, empathizedByMe: false, bookmarkedByMe: false, createdAt: '2026-11-25T00:00:00Z', editedAt: null,
+    authorLevel: 1, authorLastPostAt: null,
   });
 
   it('ranks the default tab, pages it by offset, and keeps one writer from filling a page', async () => {

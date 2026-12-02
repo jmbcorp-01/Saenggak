@@ -106,6 +106,10 @@ export class MemoryRepo implements Repository {
   async writingDays(a: string) {
     return new Set(this.posts.filter((p) => p.authorId === a && p.status === 'published').map((p) => p.localDate)).size;
   }
+  async writerStats(a: string, exclude?: string) {
+    const mine = this.posts.filter((p) => p.authorId === a && p.status === 'published' && p.id !== exclude);
+    return { writingDays: new Set(mine.map((p) => p.localDate)).size, posts: mine.length };
+  }
   async recentBlocks(a: string) {
     return this.posts.filter((p) => p.authorId === a && p.status === 'blocked' && p.blockedReason !== 'classifier_declined')
       .length;
@@ -148,6 +152,7 @@ export class MemoryRepo implements Repository {
     return {
       id: userId, handle: u.handle, displayName: u.displayName, bio: u.bio, photoKey: this.photos.get(userId) ?? null,
       locale: u.locale, timeZone: u.timeZone, writingDays: await this.writingDays(userId),
+      postCount: (await this.writerStats(userId)).posts, level: 1, lastPostAt: null,
       followUnlocked: this.unlocked.get(userId) ?? false, followers: count(1), following: count(0),
       followedByMe: this.follows.has(`${viewerId}>${userId}`),
       alertsByMe: this.alerts.has(`${viewerId}>${userId}`),

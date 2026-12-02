@@ -3,6 +3,7 @@ import { evaluate, parseSession, type HumanCheckIssue, type TypingSession } from
 import { extractPhrases, pickFirstPhrases, type Phrase } from '../rules/phrases.js';
 import { MAX_COSINE_DISTANCE, summarizeSimilar, type SimilarSummary } from '../rules/similar.js';
 import { BLOCK_WINDOW_DAYS, followUnlocked } from '../rules/follow.js';
+import { writerLevel } from '../rules/writerLevel.js';
 import {
   NEAR_DUPLICATE_DISTANCE,
   contentScore,
@@ -54,6 +55,11 @@ export interface Published {
   similar: SimilarSummary;
   firstPhrases: Phrase[];
   writingDays: number;
+  postCount: number;
+  /** Writer level after this post (rules/writerLevel.ts). */
+  level: number;
+  /** This new post raised the level; the app shows the level-up screen. */
+  levelUp: boolean;
   followUnlocked: boolean;
 }
 
@@ -173,15 +179,18 @@ async function extras(
   s: Screened,
   embedding: number[],
   signals: TextSignals | null,
+  isNew: boolean,
 ): Promise<Published> {
-  const [people, duplicates, firsts, showFirsts, writingDays, unlocked] = await Promise.all([
+  const [people, duplicates, firsts, showFirsts, stats, before, unlocked] = await Promise.all([
     repo.countSimilarAuthors(postId, embedding, MAX_COSINE_DISTANCE),
     repo.countSimilarAuthors(postId, embedding, NEAR_DUPLICATE_DISTANCE),
     repo.claimPhrases(postId, authorId, extractPhrases(s.body)),
     repo.hasPublished(firstPhrasesMinPosts()),
-    repo.writingDays(authorId),
+    repo.writerStats(authorId),
+    isNew ? repo.writerStats(authorId, postId) : null,
     refreshFollow(repo, authorId),
   ]);
+  const level = writerLevel(stats.writingDays, stats.posts);
   const process = processScore(s.session);
   const content = contentScore({ signals, nearDuplicate: duplicates > 0, firstPhrases: firsts.length });
   await repo.setThoughtScores(postId, { process, content, thought: thoughtScore(process, content) });
@@ -191,7 +200,10 @@ async function extras(
     typingMs: s.session.activeMs,
     similar: summarizeSimilar(people),
     firstPhrases: showFirsts ? pickFirstPhrases(firsts) : [],
-    writingDays,
+    writingDays: stats.writingDays,
+    postCount: stats.posts,
+    level,
+    levelUp: before !== null && level > writerLevel(before.writingDays, before.posts),
     followUnlocked: unlocked,
   };
 }
@@ -218,7 +230,7 @@ export async function publishPost(deps: PublishDeps, input: PublishInput): Promi
     session: s.session,
     issues: [],
   });
-  return extras(deps.repo, postId, input.authorId, s, embedding, moderated.signals);
+  return extras(deps.repo, postId, input.authorId, s, embedding, moderated.signals, true);
 }
 
 /**
@@ -249,7 +261,7 @@ export async function editPost(deps: PublishDeps, input: EditInput): Promise<Edi
   });
   // Someone may have sent the first 공감 while the filter was running.
   if (!updated) return { kind: 'locked' };
-  return extras(deps.repo, input.postId, input.authorId, s, embedding, moderated.signals);
+  return extras(deps.repo, input.postId, input.authorId, s, embedding, moderated.signals, false);
 }
 
 /** Deletes the author's post and rechecks follow permission, since writing days may drop. */

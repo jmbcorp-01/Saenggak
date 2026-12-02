@@ -1,4 +1,4 @@
-import 'post.dart' show avatarPalette;
+import 'post.dart' show parseServerTime;
 
 /// A writer's profile and follow status.
 class Profile {
@@ -10,6 +10,9 @@ class Profile {
     this.locale = 'ko',
     this.timeZone = 'Asia/Seoul',
     this.writingDays = 0,
+    this.postCount = 0,
+    this.level,
+    this.lastPostAt,
     this.daysToFollow = 10,
     this.followUnlocked = false,
     this.followers = 0,
@@ -30,6 +33,9 @@ class Profile {
     locale: j['locale'] as String? ?? 'ko',
     timeZone: j['timeZone'] as String? ?? 'Asia/Seoul',
     writingDays: (j['writingDays'] as num? ?? 0).toInt(),
+    postCount: (j['postCount'] as num? ?? 0).toInt(),
+    level: (j['level'] as num?)?.toInt(),
+    lastPostAt: j['lastPostAt'] == null ? null : parseServerTime(j['lastPostAt'] as String),
     daysToFollow: (j['daysToFollow'] as num? ?? 10).toInt(),
     followUnlocked: j['followUnlocked'] as bool? ?? false,
     followers: (j['followers'] as num? ?? 0).toInt(),
@@ -49,6 +55,15 @@ class Profile {
   final String locale;
   final String timeZone;
   final int writingDays;
+
+  /// Published posts.
+  final int postCount;
+
+  /// Writer level, 1 to 5, or null from an older server.
+  final int? level;
+
+  /// When they last published, for the avatar's recent-writing ring.
+  final DateTime? lastPostAt;
   final int daysToFollow;
   final bool followUnlocked;
   final int followers;
@@ -68,15 +83,14 @@ class Profile {
   /// The reader turned on alerts for this person's new posts.
   final bool alertsOn;
 
-  int get avatarColor => avatarPalette[id.hashCode.abs() % avatarPalette.length];
-
-  String get initial => displayName.isEmpty ? '?' : String.fromCharCode(displayName.runes.first).toUpperCase();
-
   Profile copyWith({
     bool? blockedByMe,
     bool? followedByMe,
     int? followers,
     int? writingDays,
+    int? postCount,
+    int? level,
+    DateTime? lastPostAt,
     bool? followUnlocked,
     bool? alertsOn,
   }) => Profile(
@@ -87,6 +101,9 @@ class Profile {
     locale: locale,
     timeZone: timeZone,
     writingDays: writingDays ?? this.writingDays,
+    postCount: postCount ?? this.postCount,
+    level: level ?? this.level,
+    lastPostAt: lastPostAt ?? this.lastPostAt,
     daysToFollow: daysToFollow,
     followUnlocked: followUnlocked ?? this.followUnlocked,
     followers: followers ?? this.followers,

@@ -13,6 +13,7 @@ import '../theme/tokens.dart';
 import '../widgets/appear.dart';
 import '../widgets/post_actions.dart';
 import '../widgets/post_tile.dart';
+import '../widgets/writer_level_ui.dart';
 import '../widgets/refresh_mark.dart';
 import '../widgets/shell_chrome.dart';
 import '../widgets/skeleton.dart';
@@ -118,6 +119,7 @@ class _FeedScreenState extends State<FeedScreen> with SingleTickerProviderStateM
                 top: headerHeight,
                 posts: state.feed,
                 loadMore: state.hasMore ? state.loadMore : null,
+                intro: true,
               ),
               if (state.me?.followUnlocked ?? false)
                 _PostList(
@@ -206,8 +208,8 @@ class _FeedHeader extends StatelessWidget {
                               child: Center(
                                 child: ExcludeSemantics(
                                   child: Avatar(
-                                    initial: state.me?.initial ?? '?',
-                                    color: avatarPalette[(state.me?.id.hashCode ?? 0).abs() % avatarPalette.length],
+                                    seed: state.me?.id ?? '',
+                                    level: state.me?.level,
                                     size: 32,
                                     photoUrl: state.me?.photoUrl,
                                   ),
@@ -322,12 +324,7 @@ class _NewPostsPill extends StatelessWidget {
                                   shape: BoxShape.circle,
                                   border: Border.all(color: SgColors.accent, width: 1.5),
                                 ),
-                                child: Avatar(
-                                  initial: faces[i].authorInitial,
-                                  color: faces[i].avatarColor,
-                                  photoUrl: faces[i].authorPhotoUrl,
-                                  size: 21,
-                                ),
+                                child: Avatar(seed: faces[i].authorId, photoUrl: faces[i].authorPhotoUrl, size: 21),
                               ),
                             ),
                         ],
@@ -357,6 +354,7 @@ class _PostList extends StatefulWidget {
     required this.posts,
     this.loadMore,
     this.empty = '아직 올라온 글이 없어요.',
+    this.intro = false,
   });
 
   final AppState state;
@@ -367,6 +365,9 @@ class _PostList extends StatefulWidget {
   final List<Post> posts;
   final VoidCallback? loadMore;
   final String empty;
+
+  /// Shows the one-time "아바타가 자라요" card above the posts.
+  final bool intro;
 
   @override
   State<_PostList> createState() => _PostListState();
@@ -405,6 +406,15 @@ class _PostListState extends State<_PostList> {
                   _RefreshBuilder(top: widget.top, mode: mode, pulled: pulled, trigger: trigger),
             ),
             SliverToBoxAdapter(child: SizedBox(height: widget.top)),
+            if (widget.intro && state.me != null)
+              SliverToBoxAdapter(
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: LevelIntroSeen.instance,
+                  builder: (context, seen, _) => seen
+                      ? const SizedBox.shrink()
+                      : LevelIntroCard(seed: state.me!.id, onOpen: () => showLevelGuide(context, state.me!)),
+                ),
+              ),
             if (state.error != null)
               SliverToBoxAdapter(
                 child: Padding(

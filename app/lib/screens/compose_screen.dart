@@ -119,6 +119,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
               daysToFollow: widget.state.me?.daysToFollow ?? 10,
               authorName: widget.state.me?.displayName,
               inviteUrl: widget.state.inviteUrl,
+              me: widget.state.me,
             ),
             maxHeight: 760,
           ),
@@ -185,8 +186,9 @@ class _ComposeScreenState extends State<ComposeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Avatar(
-                      initial: widget.state.me?.initial ?? '?',
-                      color: avatarPalette[(widget.state.me?.id.hashCode ?? 0).abs() % avatarPalette.length],
+                      seed: widget.state.me?.id ?? '',
+                      level: widget.state.me?.level,
+                      lastPostAt: widget.state.me?.lastPostAt,
                       label: t('내 프로필 사진'),
                       photoUrl: widget.state.me?.photoUrl,
                     ),

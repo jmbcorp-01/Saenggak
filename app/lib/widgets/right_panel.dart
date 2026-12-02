@@ -152,7 +152,7 @@ class _PopularRow extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Avatar(initial: post.authorInitial, color: post.avatarColor, photoUrl: post.authorPhotoUrl, size: 32),
+            Avatar(seed: post.authorId, photoUrl: post.authorPhotoUrl, level: post.authorLevel, size: 32),
             const SizedBox(width: SgSpace.md),
             Expanded(
               child: Column(

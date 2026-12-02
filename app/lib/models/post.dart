@@ -19,6 +19,8 @@ class Post {
     this.isMine = false,
     this.authorPhotoUrl,
     this.shareExcluded = false,
+    this.authorLevel,
+    this.authorLastPostAt,
   });
 
   factory Post.fromJson(Map<String, dynamic> j, {required String myId}) {
@@ -40,6 +42,8 @@ class Post {
       isMine: j['authorId'] == myId,
       authorPhotoUrl: j['photoUrl'] as String?,
       shareExcluded: j['shareExcluded'] as bool? ?? false,
+      authorLevel: (j['authorLevel'] as num?)?.toInt(),
+      authorLastPostAt: j['authorLastPostAt'] == null ? null : parseServerTime(j['authorLastPostAt'] as String),
     );
   }
 
@@ -71,16 +75,17 @@ class Post {
   /// The reader's own post, kept out of Saenggak's accounts and public pages.
   final bool shareExcluded;
 
+  /// The author's writer level, 1 to 5, or null from an older server.
+  final int? authorLevel;
+
+  /// When the author last published, for the avatar's recent-writing ring.
+  final DateTime? authorLastPostAt;
+
   /// Posts can be edited only until they get their first empathy.
   bool get editable => isMine && empathyCount == 0;
 
   /// The server's cursor for the next page is this post's creation time.
   String get cursor => createdAt.toUtc().toIso8601String();
-
-  String get authorInitial => authorName.isEmpty ? '?' : authorName.characters.first.toUpperCase();
-
-  /// Behind the initial when the author has no photo.
-  int get avatarColor => avatarPalette[authorId.hashCode.abs() % avatarPalette.length];
 
   Post copyWith({int? empathyCount, bool? empathizedByMe, bool? bookmarked, bool? shareExcluded}) => Post(
     id: id,
@@ -99,6 +104,8 @@ class Post {
     isMine: isMine,
     authorPhotoUrl: authorPhotoUrl,
     shareExcluded: shareExcluded ?? this.shareExcluded,
+    authorLevel: authorLevel,
+    authorLastPostAt: authorLastPostAt,
   );
 
   /// The same post with its author's current name, handle and photo, after
@@ -120,10 +127,10 @@ class Post {
     isMine: isMine,
     authorPhotoUrl: photoUrl,
     shareExcluded: shareExcluded,
+    authorLevel: authorLevel,
+    authorLastPostAt: authorLastPostAt,
   );
 }
-
-const avatarPalette = [0xFF3B4A42, 0xFFC7B9A5, 0xFFE4DDD2, 0xFF6E5B4B, 0xFF8A9A8E, 0xFFB9A38C];
 
 /// Postgres text timestamps ("2026-11-25 01:02:03.45+00") and ISO strings.
 DateTime parseServerTime(String s) {
@@ -152,7 +159,3 @@ String languageName(String code) => switch (code) {
   'ko' => t('한국어'),
   _ => code,
 };
-
-extension on String {
-  Iterable<String> get characters => runes.map(String.fromCharCode);
-}

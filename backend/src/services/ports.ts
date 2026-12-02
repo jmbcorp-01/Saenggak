@@ -89,6 +89,10 @@ export interface FeedPost {
   editedAt: string | null;
   /** The reader's own post, kept out of sharing. */
   shareExcluded?: boolean;
+  /** The author's writer level, 1 to 5 (rules/writerLevel.ts). */
+  authorLevel: number;
+  /** When the author last published, for the recent-writing ring. */
+  authorLastPostAt: string | null;
 }
 
 /** A person found by search. */
@@ -106,6 +110,11 @@ export interface ThoughtScores {
   thought: number;
 }
 
+export interface WriterStats {
+  writingDays: number;
+  posts: number;
+}
+
 export interface Profile {
   id: string;
   handle: string;
@@ -115,6 +124,11 @@ export interface Profile {
   locale: string;
   timeZone: string;
   writingDays: number;
+  /** Published posts. */
+  postCount: number;
+  /** Writer level, 1 to 5 (rules/writerLevel.ts). */
+  level: number;
+  lastPostAt: string | null;
   followUnlocked: boolean;
   followers: number;
   following: number;
@@ -188,6 +202,8 @@ export interface Repository {
   hasPublished(n: number): Promise<boolean>;
 
   writingDays(authorId: string): Promise<number>;
+  /** Writing days and published posts, leaving out [excludePostId] when given. */
+  writerStats(authorId: string, excludePostId?: string): Promise<WriterStats>;
   /** Blocked posts in the window, not counting ones the filter declined to judge. */
   recentBlocks(authorId: string, windowDays: number): Promise<number>;
   writingDaysSinceLoss(authorId: string): Promise<number | null>;

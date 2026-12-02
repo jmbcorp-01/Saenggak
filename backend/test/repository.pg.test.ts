@@ -89,6 +89,15 @@ describe.skipIf(!url)('AuroraRepository on Postgres', () => {
     if (first.kind !== 'published') return;
     expect(first.firstPhrases.length).toBeGreaterThan(0);
     expect(first.writingDays).toBe(1);
+    expect(first).toMatchObject({ postCount: 1, level: 1, levelUp: false });
+    expect(await repo.writerStats(A)).toEqual({ writingDays: 1, posts: 1 });
+    expect(await repo.writerStats(A, first.postId)).toEqual({ writingDays: 0, posts: 0 });
+    const [mine] = await repo.feed(C, { following: false, authorId: A, limit: 1 });
+    expect(mine).toMatchObject({ authorLevel: 1 });
+    expect(mine?.authorLastPostAt).toBeTruthy();
+    expect(await repo.profile(A, C)).toMatchObject({ postCount: 1, level: 1, writingDays: 1 });
+    expect((await repo.profile(A, C))?.lastPostAt).toBeTruthy();
+    expect(await repo.profile(C, C)).toMatchObject({ postCount: 0, level: 1, lastPostAt: null });
 
     nextVec = vec(0.9);
     const second = await publishPost(deps(), input(B));
