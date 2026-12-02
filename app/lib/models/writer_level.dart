@@ -69,6 +69,7 @@ String? nextLevelText(int writingDays, int posts) {
   final left = (next.posts - posts).clamp(0, 1 << 30);
   final name = t(next.name);
   if (days > 0 && left > 0) return t('{0}까지 {1}일 · {2}편 남았어요', [name, days, left]);
-  if (days > 0) return t('{0}까지 {1}일 남았어요', [name, days]);
-  return t('{0}까지 {1}편 남았어요', [name, left]);
+  // The count goes first so English can pick "1 more post" or "2 more posts".
+  if (days > 0) return t('{1}까지 {0}일 남았어요', [days, name]);
+  return t('{1}까지 {0}편 남았어요', [left, name]);
 }

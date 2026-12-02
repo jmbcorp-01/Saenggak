@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:saenggak/api/demo_backend.dart';
 import 'package:saenggak/data/app_state.dart';
+import 'package:saenggak/l10n/l10n.dart';
 import 'package:saenggak/models/writer_level.dart';
 import 'package:saenggak/screens/profile_screen.dart';
 import 'package:saenggak/widgets/avatar.dart';
@@ -23,6 +24,11 @@ void main() {
     expect(nextLevelText(64, 112), '나무까지 36일 · 38편 남았어요');
     expect(nextLevelText(20, 50), '줄기까지 10일 남았어요');
     expect(nextLevelText(400, 600), isNull);
+    AppLang.instance.value = 'en';
+    addTearDown(() => AppLang.instance.value = 'ko');
+    expect(nextLevelText(7, 9), '1 more post to Sprout');
+    expect(nextLevelText(20, 50), '10 more days to Stem');
+    expect(nextLevelText(64, 112), 'To Tree: days left 36 · posts left 38');
   });
 
   test('the ring follows the last post: today, this week, or off', () {
