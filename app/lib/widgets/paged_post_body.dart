@@ -115,7 +115,7 @@ class _PageBar extends StatelessWidget {
               width: i == page ? 16 : 6,
               height: 6,
               decoration: BoxDecoration(
-                color: i == page ? SgColors.accentText : SgColors.line,
+                color: i == page ? SgColors.muted : SgColors.line,
                 borderRadius: BorderRadius.circular(3),
               ),
             ),
@@ -144,7 +144,7 @@ class _Arrow extends StatelessWidget {
     onPressed: onTap,
     tooltip: label,
     icon: Icon(icon, size: 22),
-    color: SgColors.accentText,
+    color: SgColors.muted,
     disabledColor: SgColors.line,
     visualDensity: VisualDensity.compact,
     constraints: const BoxConstraints(minWidth: 40, minHeight: 40),

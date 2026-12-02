@@ -65,7 +65,8 @@ class ShareCard extends StatelessWidget {
   final int similarPeople;
   final String lang;
 
-  /// Always light: a card is a picture, not part of the screen's theme.
+  /// Always light: a card is a picture, not part of the screen's theme. Red
+  /// is kept to the mark, so nothing on the card pulls the eye from the words.
   static const _paper = Color(0xFFFBF8F3);
   static const _ink = Color(0xFF151515);
   static const _muted = Color(0xFF6B6B6B);
@@ -156,7 +157,7 @@ class ShareCard extends StatelessWidget {
                 if (page < pageCount) ...[
                   Text(
                     ko ? '다음 장에 이어져요 →' : 'Continued on the next card →',
-                    style: TextStyle(fontFamily: SgFonts.sans, fontSize: 12.5 * u, color: _accent),
+                    style: TextStyle(fontFamily: SgFonts.sans, fontSize: 12.5 * u, color: _muted),
                   ),
                   SizedBox(height: 6 * u),
                 ],
@@ -166,8 +167,8 @@ class ShareCard extends StatelessWidget {
                     style: TextStyle(
                       fontFamily: SgFonts.sans,
                       fontSize: 12.5 * u,
-                      color: _accent,
-                      fontWeight: FontWeight.w700,
+                      color: _ink,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
                   SizedBox(height: 6 * u),
@@ -434,7 +435,7 @@ class _CardPages extends StatelessWidget {
                       width: i == page ? 18 : 7,
                       height: 7,
                       decoration: BoxDecoration(
-                        color: i == page ? SgColors.accentText : SgColors.line,
+                        color: i == page ? SgColors.muted : SgColors.line,
                         borderRadius: BorderRadius.circular(4),
                       ),
                     ),
