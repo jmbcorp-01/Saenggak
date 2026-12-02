@@ -37,41 +37,45 @@ then tap 직접 올렸어요.
 ## Connecting Instagram and Threads (one time)
 
 Both need a Meta developer app. Use Saenggak's own business accounts, never a
-person's.
+person's. The accounts are then connected from the console, the same way as
+YouTube and TikTok: 홍보 (or 홍보 영상) > **계정 연결**.
 
 1. Make the Instagram account a **professional (business or creator)
    account**, and create the Threads profile from it.
 2. At developers.facebook.com, create an app of type **Business**, and add
    the **Instagram API with Instagram login** and **Threads API** use cases.
-3. Ask for these permissions:
+3. Permissions:
    - Instagram: `instagram_business_basic`, `instagram_business_content_publish`
    - Threads: `threads_basic`, `threads_content_publish`
 
-   While the app is in development mode it can post to accounts added as
-   testers, which is enough for Saenggak's own accounts.
-4. Generate a **long-lived token** for each (Instagram: in the app dashboard
-   under API setup with Instagram login; Threads: through the Threads API
-   token tool or the OAuth flow, then exchange it for a long-lived token).
-   Note the user id each one returns.
-5. In the AWS Secrets Manager console, open the secret named in the deploy
-   summary as *Instagram and Threads tokens* (`SocialTokens…`), choose
-   **Retrieve secret value > Edit**, and replace the placeholders:
+   While the app is in development mode it can post to accounts that have a
+   role on it (Instagram tester, Threads tester), which is enough for
+   Saenggak's own accounts. Add them under **App roles**, then accept the
+   invitation in Instagram (Settings > Website permissions > Tester invites)
+   and in Threads (Settings > Account > Website permissions).
+4. Redirect addresses (the console's account panel shows them with a copy
+   button):
+   - Threads use case > Settings > **Redirect Callback URLs**:
+     `https://saenggak.app/admin/connect/threads`
+   - Instagram use case > API setup with Instagram login > Set up Instagram
+     business login > **OAuth redirect URIs**:
+     `https://saenggak.app/admin/connect/instagram`
+5. In the console's account panel paste, per channel, the app id and secret
+   and press 앱 정보 저장, then 연결하기:
+   - Threads: the **Threads app ID** and **Threads app secret** (Threads use
+     case > Settings).
+   - Instagram: the **Instagram app ID** and **Instagram app secret** (API
+     setup with Instagram login). These are not the Facebook app id.
 
-   ```json
-   {
-     "threadsUserId": "…",
-     "threadsToken": "…",
-     "instagramUserId": "…",
-     "instagramToken": "…"
-   }
-   ```
-
-   Leave a pair as `REPLACE` to skip that channel. No redeploy is needed; the
-   홍보 tab shows which accounts are connected.
+   The server swaps the sign-in for a 60-day token, keeps it with the user id
+   in the *Instagram and Threads tokens* secret (`SocialTokens…`), and the
+   panel shows the username.
 
 The `tokens` job refreshes both tokens every week, so they do not expire as
-long as it keeps running. If a token does expire, paste a new one the same
-way.
+long as it keeps running. If a token does expire, press 다시 연결.
+
+Accounts set up by hand in the secret (`threadsUserId`/`threadsToken`,
+`instagramUserId`/`instagramToken`) keep working and show as connected.
 
 ## Links and the app stores
 

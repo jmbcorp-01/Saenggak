@@ -27,6 +27,17 @@ export interface SocialTokens {
   /** The connected YouTube channel's title and TikTok display name, shown on the console. */
   youtubeAccountName?: string;
   tiktokAccountName?: string;
+  /**
+   * The Meta app ids and secrets that let the console sign in as our Threads
+   * and Instagram accounts, and the usernames it found. Instagram's is the
+   * "Instagram app ID" from Instagram login setup, not the Facebook app id.
+   */
+  threadsAppId?: string;
+  threadsAppSecret?: string;
+  threadsAccountName?: string;
+  instagramAppId?: string;
+  instagramAppSecret?: string;
+  instagramAccountName?: string;
 }
 
 export const THREADS_API = 'https://graph.threads.net/v1.0';

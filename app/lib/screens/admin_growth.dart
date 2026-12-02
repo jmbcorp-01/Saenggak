@@ -192,7 +192,10 @@ String _channelName(String c) => switch (c) {
 /// Posts the promo agent picked for Saenggak's own accounts. Nothing is
 /// posted until an admin approves it here.
 class AdminPromoTab extends StatefulWidget {
-  const AdminPromoTab({super.key, required this.backend});
+  const AdminPromoTab({super.key, required this.backend, this.onAccounts});
+
+  /// Opens the console's account panel, where Threads and Instagram are connected.
+  final Future<void> Function(BuildContext context)? onAccounts;
 
   final Backend backend;
 
@@ -242,6 +245,17 @@ class _AdminPromoTabState extends State<AdminPromoTab> {
                   onSelectionChanged: (v) => setState(() => _tab = v.first),
                 ),
               ),
+              if (widget.onAccounts != null) ...[
+                const SizedBox(width: 8),
+                TextButton(
+                  key: const Key('promo-accounts'),
+                  onPressed: () async {
+                    await widget.onAccounts!(context);
+                    if (mounted) _reload();
+                  },
+                  child: Text(t('계정 연결')),
+                ),
+              ],
               const SizedBox(width: 8),
               IconButton(
                 key: const Key('promo-pick'),
@@ -261,7 +275,7 @@ class _AdminPromoTabState extends State<AdminPromoTab> {
               children: [
                 Text(
                   page.channels.isEmpty
-                      ? t('연결된 SNS 계정이 없어요. 승인한 글은 카드를 내려받아 직접 올려 주세요.')
+                      ? t('연결된 SNS 계정이 없어요. [계정 연결]에서 스레드나 인스타그램을 연결하거나, 승인한 글은 카드를 내려받아 직접 올려 주세요.')
                       : t('자동으로 올리는 계정: {0}', [page.channels.map(_channelName).join(', ')]),
                   style: SgText.small,
                 ),

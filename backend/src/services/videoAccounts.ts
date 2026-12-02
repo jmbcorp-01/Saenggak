@@ -3,19 +3,21 @@ import { call, usable, type Fetch, type SocialTokens } from './meta.js';
 import { GOOGLE_TOKEN, TIKTOK_API } from './videoPublishers.js';
 
 /**
- * Connecting Saenggak's own YouTube and TikTok accounts from the admin
- * console, so nobody copies tokens by hand:
- *   1. An admin pastes the app's client id and secret (made once in Google
- *      Cloud or TikTok for Developers).
- *   2. 연결 sends them to Google or TikTok to sign in as the account and allow
- *      uploads. They come back to /admin/connect/{channel}?code=…&state=…
- *   3. The console hands the code to the server, which swaps it for a refresh
- *      token and keeps it in the SocialTokens secret, with the account's name.
+ * Connecting Saenggak's own YouTube, TikTok, Threads and Instagram accounts
+ * from the admin console, so nobody copies tokens by hand:
+ *   1. An admin pastes the app's id and secret (made once in Google Cloud,
+ *      TikTok for Developers or Meta for Developers).
+ *   2. 연결 sends them to sign in as the account and allow posting. They come
+ *      back to /admin/connect/{channel}?code=…&state=…
+ *   3. The console hands the code to the server, which swaps it for a token
+ *      (a refresh token for Google and TikTok, a 60-day token for Meta that
+ *      the weekly job renews) and keeps it in the SocialTokens secret, with
+ *      the account's name.
  * The state is signed with the app's secret, names the admin who started and
  * lasts 15 minutes, so a code meant for someone else is never kept.
  */
 
-export const ACCOUNT_CHANNELS = ['youtube', 'tiktok'] as const;
+export const ACCOUNT_CHANNELS = ['youtube', 'tiktok', 'threads', 'instagram'] as const;
 export type AccountChannel = (typeof ACCOUNT_CHANNELS)[number];
 export const isAccountChannel = (v: unknown): v is AccountChannel =>
   typeof v === 'string' && (ACCOUNT_CHANNELS as readonly string[]).includes(v);
@@ -29,26 +31,55 @@ export const YOUTUBE_SCOPES = [
 export const YOUTUBE_CHANNELS = 'https://www.googleapis.com/youtube/v3/channels';
 export const TIKTOK_AUTH = 'https://www.tiktok.com/v2/auth/authorize/';
 export const TIKTOK_SCOPES = ['user.info.basic', 'video.upload'];
+export const THREADS_AUTH = 'https://threads.net/oauth/authorize';
+export const THREADS_SCOPES = ['threads_basic', 'threads_content_publish'];
+export const INSTAGRAM_AUTH = 'https://www.instagram.com/oauth/authorize';
+export const INSTAGRAM_SCOPES = ['instagram_business_basic', 'instagram_business_content_publish'];
+const META = {
+  threads: {
+    code: 'https://graph.threads.net/oauth/access_token',
+    longLived: 'https://graph.threads.net/access_token',
+    longGrant: 'th_exchange_token',
+    me: 'https://graph.threads.net/v1.0/me',
+  },
+  instagram: {
+    code: 'https://api.instagram.com/oauth/access_token',
+    longLived: 'https://graph.instagram.com/access_token',
+    longGrant: 'ig_exchange_token',
+    me: 'https://graph.instagram.com/v23.0/me',
+  },
+} as const;
 
 const STATE_TTL_MS = 15 * 60_000;
 
 /** What the console shows for one account; never the secret or the token. */
 export type AccountView = {
   channel: AccountChannel;
-  /** The app's client id (YouTube) or client key (TikTok); not a secret. */
+  /** The app's client id (YouTube), client key (TikTok) or app id (Meta); not a secret. */
   clientId: string | null;
   hasApp: boolean;
   connected: boolean;
-  /** The channel's title or the TikTok display name, when known. */
+  /** The channel's title, the TikTok display name or the Meta username, when known. */
   account: string | null;
   /** The address to register with Google or TikTok, exactly. */
   redirectUri: string;
 };
 
-const keys = {
+type Keys = { id: keyof SocialTokens; secret: keyof SocialTokens; token: keyof SocialTokens; name: keyof SocialTokens; user?: keyof SocialTokens };
+const keys: Record<AccountChannel, Keys> = {
   youtube: { id: 'youtubeClientId', secret: 'youtubeClientSecret', token: 'youtubeRefreshToken', name: 'youtubeAccountName' },
   tiktok: { id: 'tiktokClientKey', secret: 'tiktokClientSecret', token: 'tiktokRefreshToken', name: 'tiktokAccountName' },
-} as const satisfies Record<AccountChannel, Record<string, keyof SocialTokens>>;
+  threads: { id: 'threadsAppId', secret: 'threadsAppSecret', token: 'threadsToken', name: 'threadsAccountName', user: 'threadsUserId' },
+  instagram: { id: 'instagramAppId', secret: 'instagramAppSecret', token: 'instagramToken', name: 'instagramAccountName', user: 'instagramUserId' },
+};
+
+const isMeta = (c: AccountChannel): c is 'threads' | 'instagram' => c === 'threads' || c === 'instagram';
+
+/** Whether posts can go there: Google and TikTok need the app too, to renew the token; Meta needs the user id. */
+function signedIn(tokens: SocialTokens, k: Keys): boolean {
+  if (k.user) return usable(tokens[k.token]) && usable(tokens[k.user]);
+  return usable(tokens[k.id]) && usable(tokens[k.secret]) && usable(tokens[k.token]);
+}
 
 export const redirectUri = (site: string, channel: AccountChannel) => `${site.replace(/\/+$/, '')}/admin/connect/${channel}`;
 
@@ -56,7 +87,8 @@ export function accountView(tokens: SocialTokens, channel: AccountChannel, site:
   const k = keys[channel];
   const id = tokens[k.id];
   const hasApp = usable(id) && usable(tokens[k.secret]);
-  const connected = hasApp && usable(tokens[k.token]);
+  // Meta accounts set up by hand in the secret (no app here) still count.
+  const connected = signedIn(tokens, k);
   return {
     channel,
     clientId: usable(id) ? id : null,
@@ -74,14 +106,13 @@ export function appPatch(tokens: SocialTokens, channel: AccountChannel, clientId
   return {
     [k.id]: clientId,
     [k.secret]: clientSecret,
-    ...(changed ? { [k.token]: '', [k.name]: '' } : {}),
+    ...(changed ? forget(k) : {}),
   };
 }
 
-export const disconnectPatch = (channel: AccountChannel): Partial<SocialTokens> => ({
-  [keys[channel].token]: '',
-  [keys[channel].name]: '',
-});
+const forget = (k: Keys): Partial<SocialTokens> => ({ [k.token]: '', [k.name]: '', ...(k.user ? { [k.user]: '' } : {}) });
+
+export const disconnectPatch = (channel: AccountChannel): Partial<SocialTokens> => forget(keys[channel]);
 
 const b64 = (b: Buffer | string) => Buffer.from(b).toString('base64url');
 const sign = (secret: string, body: string) => createHmac('sha256', secret).update(body).digest('base64url');
@@ -113,26 +144,34 @@ export function authorizeUrl(tokens: SocialTokens, channel: AccountChannel, site
   const secret = tokens[k.secret];
   if (!usable(id) || !usable(secret)) return null;
   const state = makeState(secret, channel, admin, now);
-  const q =
-    channel === 'youtube'
-      ? new URLSearchParams({
-          client_id: id,
-          redirect_uri: redirectUri(site, channel),
-          response_type: 'code',
-          scope: YOUTUBE_SCOPES.join(' '),
-          // A refresh token every time, so a second 연결 replaces the first.
-          access_type: 'offline',
-          prompt: 'consent select_account',
-          state,
-        })
-      : new URLSearchParams({
-          client_key: id,
-          redirect_uri: redirectUri(site, channel),
-          response_type: 'code',
-          scope: TIKTOK_SCOPES.join(','),
-          state,
-        });
-  return `${channel === 'youtube' ? GOOGLE_AUTH : TIKTOK_AUTH}?${q}`;
+  const redirect_uri = redirectUri(site, channel);
+  switch (channel) {
+    case 'youtube':
+      return `${GOOGLE_AUTH}?${new URLSearchParams({
+        client_id: id,
+        redirect_uri,
+        response_type: 'code',
+        scope: YOUTUBE_SCOPES.join(' '),
+        // A refresh token every time, so a second 연결 replaces the first.
+        access_type: 'offline',
+        prompt: 'consent select_account',
+        state,
+      })}`;
+    case 'tiktok':
+      return `${TIKTOK_AUTH}?${new URLSearchParams({ client_key: id, redirect_uri, response_type: 'code', scope: TIKTOK_SCOPES.join(','), state })}`;
+    case 'threads':
+      return `${THREADS_AUTH}?${new URLSearchParams({ client_id: id, redirect_uri, response_type: 'code', scope: THREADS_SCOPES.join(','), state })}`;
+    case 'instagram':
+      return `${INSTAGRAM_AUTH}?${new URLSearchParams({
+        client_id: id,
+        redirect_uri,
+        response_type: 'code',
+        scope: INSTAGRAM_SCOPES.join(','),
+        // Shows the sign-in even when another Instagram account is open in the browser.
+        force_reauth: 'true',
+        state,
+      })}`;
+  }
 }
 
 export class ConnectError extends Error {
@@ -160,6 +199,8 @@ export async function finishConnect(
   const secret = tokens[k.secret];
   if (!usable(id) || !usable(secret)) throw new ConnectError('no_app');
   if (!checkState(secret, state, channel, admin, now)) throw new ConnectError('bad_state');
+
+  if (isMeta(channel)) return finishMeta(channel, k, id, secret, redirectUri(site, channel), code, fetchFn);
 
   let r: Record<string, unknown>;
   try {
@@ -194,8 +235,74 @@ export async function finishConnect(
   return { patch: { [k.token]: refresh, [k.name]: account ?? '' }, account };
 }
 
+/**
+ * Meta gives a one-hour token and the user id for the code, then a 60-day
+ * token for that one. The weekly job renews it from there.
+ */
+async function finishMeta(
+  channel: 'threads' | 'instagram',
+  k: Keys,
+  id: string,
+  secret: string,
+  redirect: string,
+  code: string,
+  fetchFn: Fetch,
+): Promise<{ patch: Partial<SocialTokens>; account: string | null }> {
+  const m = META[channel];
+  let long: string;
+  let userId: string;
+  try {
+    // Instagram's code can arrive with "#_" on the end, which is not part of it.
+    const res = await fetchFn(m.code, {
+      method: 'POST',
+      body: new URLSearchParams({
+        client_id: id,
+        client_secret: secret,
+        code: code.replace(/#_$/, ''),
+        grant_type: 'authorization_code',
+        redirect_uri: redirect,
+      }),
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      signal: AbortSignal.timeout(20_000),
+    });
+    const text = await res.text();
+    const r = JSON.parse(text || '{}') as Record<string, unknown>;
+    if (!res.ok) {
+      const err = r.error as { message?: string } | string | undefined;
+      throw new Error(`${res.status} ${typeof err === 'string' ? `${err} ${String(r.error_message ?? '')}` : (err?.message ?? 'request failed')}`);
+    }
+    // Instagram has answered both flat and inside data[0].
+    const first = (Array.isArray(r.data) ? (r.data[0] as Record<string, unknown>) : r) ?? {};
+    const short = first.access_token;
+    // The user id is a number too big for JavaScript, so it is read from the text.
+    userId = /"user_id"\s*:\s*"?(\d+)/.exec(text)?.[1] ?? '';
+    if (typeof short !== 'string' || !short || !userId) throw new ConnectError('no_refresh_token');
+    const l = await call(fetchFn, m.longLived, { grant_type: m.longGrant, client_secret: secret, access_token: short }, 'GET');
+    if (typeof l.access_token !== 'string' || !l.access_token) throw new ConnectError('no_refresh_token');
+    long = l.access_token;
+  } catch (e) {
+    if (e instanceof ConnectError) throw e;
+    throw new ConnectError('exchange_failed', e instanceof Error ? e.message : String(e));
+  }
+  const account = await metaName(m.me, long, fetchFn);
+  return { patch: { [k.token]: long, [k.user!]: userId, [k.name]: account ?? '' }, account };
+}
+
+async function metaName(me: string, token: string, fetchFn: Fetch): Promise<string | null> {
+  try {
+    const res = await fetchFn(`${me}?${new URLSearchParams({ fields: 'username', access_token: token })}`, {
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) return null;
+    const j = (await res.json()) as { username?: string };
+    return typeof j.username === 'string' && j.username ? j.username.slice(0, 100) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The YouTube channel's title or the TikTok display name; null if it can't be read. */
-async function accountName(channel: AccountChannel, access: string, fetchFn: Fetch): Promise<string | null> {
+async function accountName(channel: 'youtube' | 'tiktok', access: string, fetchFn: Fetch): Promise<string | null> {
   try {
     const url =
       channel === 'youtube'

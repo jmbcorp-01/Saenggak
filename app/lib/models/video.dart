@@ -165,10 +165,10 @@ class VideoAccount {
     redirectUri: j['redirectUri'] as String? ?? '',
   );
 
-  /// youtube or tiktok.
+  /// youtube, tiktok, threads or instagram.
   final String channel;
 
-  /// The app's client id (YouTube) or client key (TikTok).
+  /// The app's client id (YouTube), client key (TikTok) or app id (Meta).
   final String? clientId;
 
   /// The app's id and secret are saved.
@@ -185,4 +185,4 @@ class VideoAccount {
 }
 
 /// The accounts the console connects by signing in.
-const videoAccountChannels = ['youtube', 'tiktok'];
+const videoAccountChannels = ['youtube', 'tiktok', 'threads', 'instagram'];

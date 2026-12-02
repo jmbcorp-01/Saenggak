@@ -97,7 +97,7 @@ void main() {
     expect(find.text('자동 게시 켜짐'), findsOneWidget);
   });
 
-  test('reads the return from Google or TikTok, and nothing else', () {
+  test('reads the return from Google, TikTok or Meta, and nothing else', () {
     final r = ConnectReturn.from(Uri.parse('https://saenggak.app/admin/connect/youtube?code=4%2F0Ab&state=s.m'))!;
     expect((r.channel, r.code, r.state, r.error), ('youtube', '4/0Ab', 's.m', null));
     expect(
@@ -105,7 +105,11 @@ void main() {
       'access_denied',
     );
     expect(ConnectReturn.from(Uri.parse('https://saenggak.app/admin/')), isNull);
-    expect(ConnectReturn.from(Uri.parse('https://saenggak.app/admin/connect/instagram?code=a&state=b')), isNull);
+    expect(
+      ConnectReturn.from(Uri.parse('https://saenggak.app/admin/connect/instagram?code=a&state=b'))!.channel,
+      'instagram',
+    );
+    expect(ConnectReturn.from(Uri.parse('https://saenggak.app/admin/connect/facebook?code=a&state=b')), isNull);
     expect(ConnectReturn.from(Uri.parse('https://saenggak.app/admin/connect/youtube')), isNull);
   });
 
@@ -115,8 +119,8 @@ void main() {
     await go(tester, 'videos');
     await tester.tap(find.byKey(const Key('video-accounts')));
     await tester.pumpAndSettle();
-    expect(find.text('영상 계정 연결'), findsOneWidget);
-    expect(find.text('앱 정보 필요'), findsNWidgets(2));
+    expect(find.text('SNS 계정 연결'), findsOneWidget);
+    expect(find.text('앱 정보 필요'), findsNWidgets(4));
     expect(find.text('https://saenggak.app/admin/connect/youtube'), findsOneWidget);
 
     await tester.enterText(find.byKey(const Key('video-app-id-youtube')), '1234-abc.apps.googleusercontent.com');
