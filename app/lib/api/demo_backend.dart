@@ -896,7 +896,25 @@ class DemoBackend implements Backend {
   Future<PersonaPlaces> personaPlaces(String personaId) async {
     final p = _personas.firstWhere((p) => p.id == personaId, orElse: () => throw const ApiException(404, 'not_found'));
     final places = _places[personaId] ?? const [];
-    return PersonaPlaces(p.copyWith(places: places.length), List.of(places), const []);
+    return PersonaPlaces(p.copyWith(places: places.length), List.of(places), [
+      if (_searchKeys.youtube) 'youtube',
+      if (_searchKeys.naver) 'naver',
+    ]);
+  }
+
+  var _searchKeys = const SearchKeys();
+
+  @override
+  Future<SearchKeys> searchKeys() async => _searchKeys;
+
+  @override
+  Future<SearchKeys> saveSearchKeys({String? youtubeApiKey, String? naverClientId, String? naverClientSecret}) async {
+    final naver = naverClientId ?? naverClientSecret;
+    _searchKeys = SearchKeys(
+      youtube: youtubeApiKey == null ? _searchKeys.youtube : youtubeApiKey.isNotEmpty,
+      naver: naver == null ? _searchKeys.naver : naver.isNotEmpty,
+    );
+    return _searchKeys;
   }
 
   @override

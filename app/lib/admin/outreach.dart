@@ -58,12 +58,7 @@ List<String> _playbook(int? goal) => switch (goal) {
     t('가입이 많은 묶음에 집중하고, 반응 없는 묶음은 보관하기'),
     t('앱스토어 검색어와 설명 다듬기'),
   ],
-  10000 => [
-    t('반응 좋은 영상 형식을 더 만들기'),
-    t('언론과 뉴스레터에 소개 제안하기'),
-    t('친구 초대가 잘 되는 흐름 다듬기'),
-    t('가입하고 일주일 뒤에도 쓰는 비율 지키기'),
-  ],
+  10000 => [t('반응 좋은 영상 형식을 더 만들기'), t('언론과 뉴스레터에 소개 제안하기'), t('친구 초대가 잘 되는 흐름 다듬기'), t('가입하고 일주일 뒤에도 쓰는 비율 지키기')],
   _ => [t('10,000명을 넘었어요. 다음 목표를 정해 주세요.')],
 };
 
@@ -125,9 +120,7 @@ class _GoalsPageState extends State<GoalsPage> {
                       ],
                     ),
                     const SizedBox(height: 32),
-                    _heading(
-                      g.next == null ? t('다음 단계') : t('{0}명까지 할 일', [_n(g.next!)]),
-                    ),
+                    _heading(g.next == null ? t('다음 단계') : t('{0}명까지 할 일', [_n(g.next!)])),
                     Panel(
                       key: const Key('goal-playbook'),
                       child: Column(
@@ -192,9 +185,7 @@ class _Progress extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            next == null
-                ? t('모든 목표를 이뤘어요.')
-                : t('다음 목표 {0}명까지 {1}명 남았어요.', [_n(next), _n(next - g.users)]),
+            next == null ? t('모든 목표를 이뤘어요.') : t('다음 목표 {0}명까지 {1}명 남았어요.', [_n(next), _n(next - g.users)]),
             style: SgText.body,
           ),
           const SizedBox(height: 16),
@@ -317,7 +308,18 @@ class _TargetsPageState extends State<TargetsPage> {
   bool _archived = false;
   bool _suggesting = false;
 
+  /// Bumped when the search keys change, so the open persona reloads.
+  int _keysVersion = 0;
+
   Backend get _backend => AdminScope.of(context).backend;
+
+  Future<void> _keys() async {
+    final changed = await showDialog<bool>(
+      context: context,
+      builder: (_) => SearchKeysDialog(backend: _backend),
+    );
+    if (changed == true && mounted) setState(() => _keysVersion++);
+  }
 
   @override
   void didChangeDependencies() {
@@ -355,7 +357,10 @@ class _TargetsPageState extends State<TargetsPage> {
   }
 
   Future<void> _edit([Persona? p]) async {
-    final form = await showDialog<Map<String, dynamic>>(context: context, builder: (_) => _PersonaForm(persona: p));
+    final form = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (_) => _PersonaForm(persona: p),
+    );
     if (form == null || !mounted) return;
     try {
       final id = await _backend.savePersona(form, id: p?.id);
@@ -386,6 +391,12 @@ class _TargetsPageState extends State<TargetsPage> {
           title: t('홍보 대상'),
           subtitle: t('생각을 쓸 만한 사람들의 묶음과, 그들이 모이는 곳'),
           actions: [
+            OutlinedButton.icon(
+              key: const Key('search-keys'),
+              onPressed: _keys,
+              icon: const Icon(Icons.key_outlined),
+              label: Text(t('검색 키')),
+            ),
             OutlinedButton.icon(
               key: const Key('persona-new'),
               onPressed: () => _edit(),
@@ -421,7 +432,7 @@ class _TargetsPageState extends State<TargetsPage> {
                     final detail = selected == null
                         ? LoadState(empty: t('왼쪽에서 묶음을 고르거나 Claude에게 추천받으세요.'))
                         : _PersonaDetail(
-                            key: ValueKey(selected.id),
+                            key: ValueKey('${selected.id}/$_keysVersion'),
                             persona: selected,
                             onEdit: () => _edit(selected),
                             onStatus: (s) => _setStatus(selected, s),
@@ -478,7 +489,10 @@ class _PersonaList extends StatelessWidget {
       key: Key('persona-${p.id}'),
       selected: p.id == selected,
       selectedTileColor: SgColors.band,
-      title: Text(p.name, style: TextStyle(fontWeight: FontWeight.w600, color: SgColors.ink)),
+      title: Text(
+        p.name,
+        style: TextStyle(fontWeight: FontWeight.w600, color: SgColors.ink),
+      ),
       subtitle: Text(
         [
           [p.ageBand, genderName(p.gender)].where((s) => s.isNotEmpty).join(' · '),
@@ -506,7 +520,10 @@ class _PersonaList extends StatelessWidget {
               child: Text(t('아직 없어요. 추천받은 묶음에서 "사용"을 누르세요.'), style: SgText.small),
             ),
           for (final p in active) tile(p),
-          if (suggested.isNotEmpty) ...[group(t('추천 (검토 필요) {0}', [suggested.length])), for (final p in suggested) tile(p)],
+          if (suggested.isNotEmpty) ...[
+            group(t('추천 (검토 필요) {0}', [suggested.length])),
+            for (final p in suggested) tile(p),
+          ],
         ] else ...[
           group(t('보관함 {0}', [stored.length])),
           for (final p in stored) tile(p),
@@ -669,10 +686,7 @@ class _PersonaDetailState extends State<_PersonaDetail> {
           Text(t('찾는 말: {0}', [p.keywords.join(', ')]), style: SgText.small),
         ],
         const SizedBox(height: 12),
-        Text(
-          t('클릭 {0} · 가입 {1} · 일주일 뒤에도 쓰는 사람 {2}', [p.clicks, p.signups, p.active7]),
-          style: SgText.meta,
-        ),
+        Text(t('클릭 {0} · 가입 {1} · 일주일 뒤에도 쓰는 사람 {2}', [p.clicks, p.signups, p.active7]), style: SgText.meta),
         const SizedBox(height: 24),
         Row(
           children: [
@@ -712,7 +726,7 @@ class _PersonaDetailState extends State<_PersonaDetail> {
         if (d != null)
           Text(
             d.finders.isEmpty
-                ? t('지금은 Claude 제안만 나와요. YouTube나 네이버 검색 키를 넣으면 실제 채널과 카페를 숫자와 함께 찾아요.')
+                ? t('지금은 Claude 제안만 나와요. 위의 [검색 키]에 YouTube나 네이버 키를 넣으면 실제 채널과 카페를 숫자와 함께 찾아요.')
                 : t('Claude 제안과 함께 {0}으로 찾아요.', [d.finders.map(_sourceName).join(', ')]),
             style: SgText.meta,
           ),
@@ -722,8 +736,7 @@ class _PersonaDetailState extends State<_PersonaDetail> {
         else if (places.isEmpty)
           LoadState(empty: t('아직 찾은 곳이 없어요. "모이는 곳 찾기"를 눌러 보세요.'))
         else
-          for (final x in places)
-            _PlaceRow(place: x, onStatus: (s) => _status(x, s), onDraft: () => _draft(x)),
+          for (final x in places) _PlaceRow(place: x, onStatus: (s) => _status(x, s), onDraft: () => _draft(x)),
       ],
     );
   }
@@ -879,7 +892,10 @@ class _DraftDialogState extends State<_DraftDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (_busy && _text.text.isEmpty)
-              const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
+              const Padding(
+                padding: EdgeInsets.all(32),
+                child: Center(child: CircularProgressIndicator()),
+              )
             else
               TextField(
                 key: const Key('draft-text'),
@@ -1100,4 +1116,192 @@ class _PlaceFormState extends State<_PlaceForm> {
       FilledButton(key: const Key('place-save'), onPressed: _save, child: Text(t('추가'))),
     ],
   );
+}
+
+/// The YouTube and Naver search keys that let "모이는 곳 찾기" find real
+/// channels and cafes. Keys go in, but only whether each is on comes back.
+class SearchKeysDialog extends StatefulWidget {
+  const SearchKeysDialog({super.key, required this.backend});
+
+  final Backend backend;
+
+  @override
+  State<SearchKeysDialog> createState() => _SearchKeysDialogState();
+}
+
+class _SearchKeysDialogState extends State<SearchKeysDialog> {
+  final _youtube = TextEditingController();
+  final _naverId = TextEditingController();
+  final _naverSecret = TextEditingController();
+  SearchKeys? _keys;
+  String? _error;
+  bool _saving = false;
+  bool _changed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _youtube.dispose();
+    _naverId.dispose();
+    _naverSecret.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final k = await widget.backend.searchKeys();
+      if (mounted) setState(() => (_keys = k, _error = null));
+    } catch (e) {
+      if (mounted) setState(() => _error = failure(e));
+    }
+  }
+
+  Future<void> _save({String? youtube, String? naverId, String? naverSecret}) async {
+    setState(() => _saving = true);
+    try {
+      final k = await widget.backend.saveSearchKeys(
+        youtubeApiKey: youtube,
+        naverClientId: naverId,
+        naverClientSecret: naverSecret,
+      );
+      if (!mounted) return;
+      _youtube.clear();
+      _naverId.clear();
+      _naverSecret.clear();
+      setState(() => (_keys = k, _changed = true));
+      toast(context, t('저장했어요.'));
+    } catch (e) {
+      if (mounted) toast(context, failure(e));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Widget _badge(bool on) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+    decoration: BoxDecoration(
+      color: on ? SgColors.accent.withValues(alpha: 0.12) : SgColors.line,
+      borderRadius: BorderRadius.circular(10),
+    ),
+    child: Text(on ? t('켜짐') : t('꺼짐'), style: SgText.meta),
+  );
+
+  Widget _section({
+    required String title,
+    required bool on,
+    required String how,
+    required List<Widget> fields,
+    required VoidCallback onSave,
+    required VoidCallback onClear,
+    required Key saveKey,
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: 20),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(
+              title,
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: SgColors.ink),
+            ),
+            const SizedBox(width: 8),
+            _badge(on),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(how, style: SgText.meta),
+        ...fields,
+        const SizedBox(height: 8),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            if (on) TextButton(onPressed: _saving ? null : onClear, child: Text(t('끄기'))),
+            const SizedBox(width: 8),
+            FilledButton(key: saveKey, onPressed: _saving ? null : onSave, child: Text(t('저장'))),
+          ],
+        ),
+      ],
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final k = _keys;
+    return AlertDialog(
+      title: Text(t('검색 키')),
+      content: SizedBox(
+        width: 520,
+        child: k == null
+            ? LoadState(error: _error, onRetry: _load)
+            : SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      t('키를 넣으면 "모이는 곳 찾기"가 실제 유튜브 채널과 네이버 카페를 구독자·글 수와 함께 찾아요. 저장한 키는 다시 보이지 않아요.'),
+                      style: SgText.meta,
+                    ),
+                    const SizedBox(height: 16),
+                    _section(
+                      title: 'YouTube',
+                      on: k.youtube,
+                      how: t(
+                        'Google Cloud 콘솔 → API 및 서비스 → 라이브러리에서 YouTube Data API v3를 사용 설정하고, 사용자 인증 정보 → 사용자 인증 정보 만들기 → API 키를 만들어 붙여 넣으세요.',
+                      ),
+                      fields: [
+                        TextField(
+                          key: const Key('search-youtube'),
+                          controller: _youtube,
+                          decoration: InputDecoration(labelText: t('YouTube API 키')),
+                        ),
+                      ],
+                      saveKey: const Key('search-youtube-save'),
+                      onSave: () {
+                        if (_youtube.text.trim().isEmpty) return;
+                        _save(youtube: _youtube.text.trim());
+                      },
+                      onClear: () => _save(youtube: ''),
+                    ),
+                    _section(
+                      title: t('네이버'),
+                      on: k.naver,
+                      how: t(
+                        'developers.naver.com → Application → 애플리케이션 등록에서 사용 API를 "검색"으로 고르고, 환경은 WEB 설정에 https://saenggak.app 을 넣으세요. 만든 뒤 보이는 Client ID와 Client Secret을 붙여 넣으세요.',
+                      ),
+                      fields: [
+                        TextField(
+                          key: const Key('search-naver-id'),
+                          controller: _naverId,
+                          decoration: InputDecoration(labelText: 'Client ID'),
+                        ),
+                        TextField(
+                          key: const Key('search-naver-secret'),
+                          controller: _naverSecret,
+                          decoration: InputDecoration(labelText: 'Client Secret'),
+                        ),
+                      ],
+                      saveKey: const Key('search-naver-save'),
+                      onSave: () {
+                        if (_naverId.text.trim().isEmpty || _naverSecret.text.trim().isEmpty) {
+                          toast(context, t('Client ID와 Client Secret을 둘 다 넣어 주세요.'));
+                          return;
+                        }
+                        _save(naverId: _naverId.text.trim(), naverSecret: _naverSecret.text.trim());
+                      },
+                      onClear: () => _save(naverId: '', naverSecret: ''),
+                    ),
+                  ],
+                ),
+              ),
+      ),
+      actions: [TextButton(onPressed: () => Navigator.pop(context, _changed), child: Text(t('닫기')))],
+    );
+  }
 }

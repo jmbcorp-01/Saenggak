@@ -132,8 +132,9 @@ const parse = (r: unknown) => {
   return { status: res.statusCode, body: res.body ? JSON.parse(res.body) : null };
 };
 
-function handler(over: { strategist?: Strategist; finders?: PlaceFinder[] } = {}) {
+function handler(over: { strategist?: Strategist; finders?: PlaceFinder[]; secret?: Record<string, unknown> } = {}) {
   const s = fakeStore();
+  const secret: Record<string, unknown> = over.secret ?? { threadsToken: 'keep-this-token' };
   const h = adminHandler({
     admin: {} as AdminRepository,
     photoStore: { put: async () => {}, remove: async () => {} },
@@ -144,8 +145,16 @@ function handler(over: { strategist?: Strategist; finders?: PlaceFinder[] } = {}
     strategist: over.strategist ?? strategist(),
     finders: async () => over.finders ?? [],
     site: 'https://saenggak.app',
+    tokens: {
+      read: async () => ({ ...secret }),
+      patch: async (p) => {
+        Object.assign(secret, p);
+        for (const k of Object.keys(secret)) if (secret[k] === undefined) delete secret[k];
+        return { ...secret };
+      },
+    },
   });
-  return { h, ...s };
+  return { h, secret, ...s };
 }
 
 describe('outreach flows', () => {
@@ -378,5 +387,34 @@ describe('outreach routes', () => {
     const e = event('GET /admin/goals');
     (e.requestContext.authorizer.jwt.claims as Record<string, unknown>)['cognito:groups'] = '[]';
     expect(parse(await h(e)).status).toBe(403);
+  });
+});
+
+describe('search keys', () => {
+  it('saves keys, shows only which are on, and keeps the rest of the secret', async () => {
+    const { h, secret } = handler();
+    expect(parse(await h(event('GET /admin/search-keys'))).body).toEqual({ youtube: false, naver: false });
+    const put = parse(
+      await h(event('PUT /admin/search-keys', { body: JSON.stringify({ youtubeApiKey: ' AIzaSyTESTKEY123 ' }) })),
+    );
+    expect(put).toEqual({ status: 200, body: { youtube: true, naver: false } });
+    expect(secret).toEqual({ threadsToken: 'keep-this-token', youtubeApiKey: 'AIzaSyTESTKEY123' });
+    await h(
+      event('PUT /admin/search-keys', {
+        body: JSON.stringify({ naverClientId: 'naverClientId01', naverClientSecret: 'abcdef1234' }),
+      }),
+    );
+    expect(parse(await h(event('GET /admin/search-keys'))).body).toEqual({ youtube: true, naver: true });
+    const cleared = parse(await h(event('PUT /admin/search-keys', { body: JSON.stringify({ youtubeApiKey: '' }) })));
+    expect(cleared.body).toEqual({ youtube: false, naver: true });
+    expect(secret.youtubeApiKey).toBeUndefined();
+  });
+
+  it('turns away bad input', async () => {
+    const { h, secret } = handler();
+    for (const body of [{}, { youtubeApiKey: 3 }, { naverClientId: 'has space' }, { youtubeApiKey: 'x'.repeat(201) }]) {
+      expect(parse(await h(event('PUT /admin/search-keys', { body: JSON.stringify(body) }))).status).toBe(400);
+    }
+    expect(secret).toEqual({ threadsToken: 'keep-this-token' });
   });
 });

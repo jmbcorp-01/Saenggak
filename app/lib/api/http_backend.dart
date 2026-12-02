@@ -502,6 +502,25 @@ class HttpBackend implements Backend {
       FindReport.fromJson(_ok(await _send('POST', 'admin/personas/$personaId/find')));
 
   @override
+  Future<SearchKeys> searchKeys() async => SearchKeys.fromJson(_ok(await _send('GET', 'admin/search-keys')));
+
+  @override
+  Future<SearchKeys> saveSearchKeys({String? youtubeApiKey, String? naverClientId, String? naverClientSecret}) async =>
+      SearchKeys.fromJson(
+        _ok(
+          await _send(
+            'PUT',
+            'admin/search-keys',
+            body: {
+              'youtubeApiKey': ?youtubeApiKey,
+              'naverClientId': ?naverClientId,
+              'naverClientSecret': ?naverClientSecret,
+            },
+          ),
+        ),
+      );
+
+  @override
   Future<void> addPlace(
     String personaId, {
     required String kind,

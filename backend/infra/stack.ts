@@ -407,6 +407,8 @@ export class SaenggakStack extends Stack {
       ['/admin/personas/{id}/find', M.POST, adminIntegration],
       ['/admin/places/{id}', M.PUT, adminIntegration],
       ['/admin/places/{id}/draft', M.POST, adminIntegration],
+      ['/admin/search-keys', M.GET, adminIntegration],
+      ['/admin/search-keys', M.PUT, adminIntegration],
       ['/admin/app-version', M.GET, adminIntegration],
       ['/admin/app-version', M.PUT, adminIntegration],
       ['/admin/videos', M.GET, adminIntegration],
