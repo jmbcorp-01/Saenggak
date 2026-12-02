@@ -271,18 +271,22 @@ describe('search APIs', () => {
 
   it('ranks Naver cafes by how many matching articles they hold', async () => {
     let headers: Record<string, string> = {};
+    let url = '';
     const items = [
       ...Array(5).fill({ cafename: '<b>필사</b> 모임', cafeurl: 'https://cafe.naver.com/pilsa' }),
       ...Array(2).fill({ cafename: '책 읽는 밤', cafeurl: 'https://cafe.naver.com/books' }),
       { cafename: '한 번', cafeurl: 'https://cafe.naver.com/once' },
       { cafename: '엉뚱한 곳', cafeurl: 'https://evil.example/x' },
     ];
-    const f = new NaverCafeFinder('id-123456789', 'secret-12345', async (_u, init) => {
+    const f = new NaverCafeFinder('id-123456789', 'secret-12345', async (u, init) => {
+      url = String(u);
       headers = (init?.headers ?? {}) as Record<string, string>;
       return reply({ items });
     });
     const out = await f.find('필사');
-    expect(headers['X-Naver-Client-Id']).toBe('id-123456789');
+    expect(url).toMatch(/^https:\/\/naverapihub\.apigw\.ntruss\.com\/search\/v1\/cafearticle\?query=/);
+    expect(headers['X-NCP-APIGW-API-KEY-ID']).toBe('id-123456789');
+    expect(headers['X-NCP-APIGW-API-KEY']).toBe('secret-12345');
     expect(out.map((c) => [c.name, c.audienceSize])).toEqual([
       ['필사 모임', 5],
       ['책 읽는 밤', 2],
@@ -292,6 +296,10 @@ describe('search APIs', () => {
   it('a failed search says why', async () => {
     const f = new YouTubeFinder('key-123456789', async () => reply({ error: { message: 'quotaExceeded' } }, 403));
     await expect(f.find('x')).rejects.toThrow('403 quotaExceeded');
+    const n = new NaverCafeFinder('id-123456789', 'secret-12345', async () =>
+      reply({ errorCode: 'SE02', errorMessage: 'Invalid display value' }, 400),
+    );
+    await expect(n.find('x')).rejects.toThrow('400 Invalid display value');
   });
 
   it('uses only the APIs that have keys', () => {

@@ -15,7 +15,8 @@ async function getJson(fetchFn: Fetch, url: string, headers: Record<string, stri
   const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   if (!res.ok) {
     const err = body.error as { message?: string } | string | undefined;
-    throw new Error(`${res.status} ${typeof err === 'string' ? err : (err?.message ?? 'search failed')}`);
+    const msg = typeof err === 'string' ? err : (err?.message ?? (body.errorMessage as string | undefined));
+    throw new Error(`${res.status} ${msg ?? 'search failed'}`);
   }
   return body;
 }
@@ -87,7 +88,11 @@ const stripTags = (s: string) => s.replace(/<[^>]+>/g, '').replace(/&quot;/g, '"
 /**
  * Naver cafes where a keyword is talked about: the cafe search API returns
  * articles, so cafes are ranked by how many of the top 100 articles they hold.
+ * Uses NAVER API HUB (Naver Cloud Platform): Naver Developers stopped issuing
+ * search API keys on 2026-07-31.
  */
+export const NAVER_API_HUB = 'https://naverapihub.apigw.ntruss.com';
+
 export class NaverCafeFinder implements PlaceFinder {
   source = 'naver' as const;
   constructor(
@@ -98,9 +103,9 @@ export class NaverCafeFinder implements PlaceFinder {
 
   async find(keyword: string): Promise<FoundPlace[]> {
     const q = new URLSearchParams({ query: keyword, display: '100', sort: 'sim' });
-    const out = await getJson(this.fetchFn, `https://openapi.naver.com/v1/search/cafearticle.json?${q}`, {
-      'X-Naver-Client-Id': this.clientId,
-      'X-Naver-Client-Secret': this.clientSecret,
+    const out = await getJson(this.fetchFn, `${NAVER_API_HUB}/search/v1/cafearticle?${q}`, {
+      'X-NCP-APIGW-API-KEY-ID': this.clientId,
+      'X-NCP-APIGW-API-KEY': this.clientSecret,
     });
     const counts = new Map<string, { name: string; url: string; n: number }>();
     for (const item of (out.items as { cafename?: string; cafeurl?: string }[] | undefined) ?? []) {
