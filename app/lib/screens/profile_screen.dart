@@ -124,6 +124,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (await blockFlow(context, widget.state, userId: user.id, handle: user.handle)) await _load();
   }
 
+  Future<void> _photoButton() async {
+    if (widget.state.me?.photoUrl == null) return _takePhoto();
+    final choice = await askPhotoChoice(context);
+    if (!mounted) return;
+    switch (choice) {
+      case PhotoChoice.retake:
+        await _takePhoto();
+      case PhotoChoice.remove:
+        await removeMyPhoto(context, widget.state);
+      case null:
+    }
+  }
+
   Future<void> _takePhoto() async {
     final saved = await Navigator.of(
       context,
@@ -196,7 +209,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         color: SgColors.ink,
                         shape: CircleBorder(side: BorderSide(color: SgColors.surface, width: 2)),
                         child: IconButton(
-                          onPressed: _takePhoto,
+                          key: const Key('photo-button'),
+                          onPressed: _photoButton,
                           tooltip: profile.photoUrl == null ? t('프로필 사진 찍기') : t('프로필 사진 다시 찍기'),
                           icon: Icon(Icons.photo_camera_outlined, size: 18, color: SgColors.onInk),
                           constraints: const BoxConstraints.tightFor(width: 44, height: 44),
@@ -404,30 +418,38 @@ class FollowProgress extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // A people icon and one unbroken ink bar, so it does not read as the
+          // level's red segments, which count other things.
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(t('팔로우까지 {0}일', [total - done]), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(color: SgColors.line, shape: BoxShape.circle),
+                child: Icon(Icons.group_outlined, size: 16, color: SgColors.ink),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  t('팔로우 열기 · {0}일 남았어요', [total - done]),
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                ),
+              ),
               Text('$done / $total', style: SgText.mono.copyWith(fontSize: 13)),
             ],
           ),
           const SizedBox(height: 10),
           Semantics(
             label: t('{0}일 중 {1}일 작성', [total, done]),
-            child: Row(
-              children: [
-                for (var i = 0; i < total; i++)
-                  Expanded(
-                    child: Container(
-                      height: 6,
-                      margin: EdgeInsets.only(right: i == total - 1 ? 0 : 4),
-                      decoration: BoxDecoration(
-                        color: i < done ? SgColors.accent : SgColors.line,
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                    ),
-                  ),
-              ],
+            child: ClipRRect(
+              key: const Key('follow-bar'),
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: total == 0 ? 1 : done / total,
+                minHeight: 8,
+                color: SgColors.ink,
+                backgroundColor: SgColors.line,
+              ),
             ),
           ),
           const SizedBox(height: 10),

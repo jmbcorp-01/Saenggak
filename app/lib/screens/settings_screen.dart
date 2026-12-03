@@ -163,6 +163,14 @@ class SettingsScreen extends StatelessWidget {
                   rootNavigator: true,
                 ).push(MaterialPageRoute<void>(builder: (_) => PhotoCaptureScreen(state: state))),
               ),
+              if (state.me?.photoUrl != null)
+                ListTile(
+                  key: const Key('photo-remove-setting'),
+                  leading: const Icon(Icons.no_photography_outlined),
+                  title: Text(t('프로필 사진 지우기')),
+                  subtitle: Text(t('기본 아바타로 돌아가요')),
+                  onTap: () => removeMyPhoto(context, state),
+                ),
               ListTile(
                 leading: const Icon(SgIcons.bookmark),
                 title: Text(t('저장한 글')),

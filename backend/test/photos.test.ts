@@ -20,6 +20,12 @@ function checker(faces: unknown[], labels: unknown[] = []) {
 const img = new Uint8Array([0xff, 0xd8, 0xff]);
 
 describe('RekognitionPhotoChecker', () => {
+  it('needs no face for an album photo, but still refuses an inappropriate one', async () => {
+    expect(await checker([]).check(img, { face: false })).toEqual({ ok: true });
+    const labels = [{ Name: 'Explicit Nudity', ParentName: '' }];
+    expect(await checker([], labels).check(img, { face: false })).toEqual({ ok: false, problem: 'inappropriate' });
+  });
+
   it('accepts one clear face', async () => {
     expect(await checker([face()]).check(img)).toEqual({ ok: true });
   });

@@ -32,10 +32,11 @@ const MAX_PITCH = 35;
 export class RekognitionPhotoChecker implements PhotoChecker {
   constructor(private readonly client = new RekognitionClient({})) {}
 
-  async check(jpeg: Uint8Array): Promise<PhotoVerdict> {
+  async check(jpeg: Uint8Array, opts: { face?: boolean } = {}): Promise<PhotoVerdict> {
     const image = { Bytes: jpeg };
+    const needFace = opts.face ?? true;
     const [faces, moderation] = await Promise.all([
-      this.client.send(new DetectFacesCommand({ Image: image, Attributes: ['DEFAULT'] })),
+      needFace ? this.client.send(new DetectFacesCommand({ Image: image, Attributes: ['DEFAULT'] })) : null,
       this.client.send(new DetectModerationLabelsCommand({ Image: image, MinConfidence: 70 })),
     ]);
 
@@ -43,6 +44,8 @@ export class RekognitionPhotoChecker implements PhotoChecker {
       (l) => BLOCKED_LABELS.has(l.Name ?? '') || BLOCKED_LABELS.has(l.ParentName ?? ''),
     );
     if (blocked) return { ok: false, problem: 'inappropriate' };
+    // An album photo may be anything decent: a landscape, a pet, a drawing.
+    if (!faces) return { ok: true };
 
     const found = (faces.FaceDetails ?? []).filter((f) => (f.Confidence ?? 0) >= FACE_CONFIDENCE);
     if (found.length === 0) return { ok: false, problem: 'no_face' };

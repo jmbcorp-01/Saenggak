@@ -143,7 +143,6 @@ const english = <String, String>{
   '새로고침 중': "Refreshing",
   '생각 쓰기': "Write",
   '생각': "Saenggak",
-  '생각은 사람이 직접 쓰는 곳이라, 프로필 사진도 지금 카메라로 찍은 본인 얼굴만 쓸 수 있어요. 앨범 사진이나 그림, AI 이미지는 올릴 수 없어요.': "Saenggak is for people writing in their own hand, so a profile photo has to be your own face, taken with the camera now. Saved photos, drawings and AI images can't be used.",
   '생각이 아님': "Not a thought",
   '생각이나 느낌을 담은 글로 보이지 않아 올리지 않았어요.': "This doesn't read as a thought or feeling, so it wasn't posted.",
   '서로의 글이 보이지 않고, 팔로우와 공감도 할 수 없어요. 상대에게 알리지 않아요. 설정에서 언제든 풀 수 있어요.': "You won't see each other's posts, and neither of you can follow or relate. They won't be told. You can unblock anytime in Settings.",
@@ -287,7 +286,7 @@ const english = <String, String>{
   '통계': "Stats",
   '팔로우': "Follow",
   '팔로우가 열려 있어요. 마음에 드는 글쓴이를 팔로우해보세요.': "Following is open. Follow writers you like.",
-  '팔로우까지 {0}일': "{0} day until you can follow|{0} days until you can follow",
+  '팔로우 열기 · {0}일 남았어요': '{0} more day to unlock following|{0} more days to unlock following',
   '팔로우는 두 사람 모두 글을 쓴 날이 10일이 되면 열려요.': "Following opens once you've both written on 10 days.",
   '팔로우하지 못했어요. 다시 시도해주세요.': "Couldn't follow. Please try again.",
   '팔로잉': "Following",
@@ -937,4 +936,27 @@ const english = <String, String>{
   '버전은 1.0.4처럼 숫자와 점으로 적어 주세요.': 'Write versions as numbers and dots, like 1.0.4.',
   '꼭 필요한 버전은 최신 버전보다 높을 수 없어요.': 'The required version cannot be above the latest.',
   '앱 버전을 저장했어요. 앱을 다시 열 때부터 적용돼요.': 'Saved. It applies the next time the app opens.',
+  // Taking one's own photo down
+  '프로필 사진을 지울까요?': 'Remove your profile photo?',
+  '사진 대신 글을 쓸수록 자라는 기본 아바타가 보여요. 사진은 언제든 다시 찍을 수 있어요.':
+      'Your drawn avatar, which grows as you write, shows instead. You can take a photo again anytime.',
+  '지우기': 'Remove',
+  '프로필 사진을 지웠어요.': 'Profile photo removed.',
+  '사진을 지우지 못했어요. 잠시 뒤 다시 해 주세요.': "Couldn't remove the photo. Please try again in a moment.",
+  '사진 지우고 기본 아바타로': 'Remove photo and use the drawn avatar',
+  '프로필 사진 지우기': 'Remove profile photo',
+  '기본 아바타로 돌아가요': 'Go back to the drawn avatar',
+  // The level card on one's own profile
+  '내 단계: {0} → {1}': 'My level: {0} → {1}',
+  '쓴 날 {0}/{1}': 'Days {0}/{1}',
+  '쓴 글 {0}/{1}': 'Posts {0}/{1}',
+  // Album photos
+  '프로필 사진': 'Profile photo',
+  '카메라로 본인 얼굴을 찍으면 내 글이 추천에 조금 더 잘 보여요. 앨범 사진도 쓸 수 있지만 이 혜택은 없어요.':
+      'Take your own face with the camera and your posts show a little more in For you. A photo from your album works too, without that boost.',
+  '이 사진으로 할까요? 부적절한 사진은 쓸 수 없어요.': 'Use this photo? Inappropriate photos are not allowed.',
+  '앨범에서 고르기': 'Choose from album',
+  '다시 고르기': 'Choose again',
+  '고른 사진': 'The chosen photo',
+  '앨범을 열지 못했어요. 다시 시도해주세요.': "Couldn't open your album. Please try again.",
 };

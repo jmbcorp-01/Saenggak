@@ -249,7 +249,11 @@ void main() {
     expect(req.method, 'PUT');
     expect(req.url.toString(), 'https://api.example.com/me/photo');
     expect((jsonDecode(req.body) as Map)['jpeg'], base64Encode(jpeg));
+    expect((jsonDecode(req.body) as Map)['source'], 'camera');
     expect(me.photoUrl, 'https://cdn.example/photos/a.jpg');
+
+    await backend.setPhoto(jpeg, fromAlbum: true);
+    expect((jsonDecode(apiCalls.last.body) as Map)['source'], 'album');
   });
 
   test('a refused photo throws with the reason', () async {

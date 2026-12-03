@@ -3,7 +3,9 @@
 <plist version="1.0">
 	<dict>
 		<key>NSCameraUsageDescription</key>
-		<string>프로필 사진은 지금 카메라로 찍은 본인 얼굴만 쓸 수 있어서 카메라가 필요해요. The camera is needed because your profile photo must be your own face, taken now.</string>
+		<string>프로필 사진으로 쓸 본인 얼굴을 찍는 데 카메라를 써요. The camera is used to take your own face for your profile photo.</string>
+		<key>NSPhotoLibraryUsageDescription</key>
+		<string>앨범에서 고른 사진을 프로필 사진으로 쓸 수 있어요. You can use a photo from your library as your profile photo.</string>
 		<key>CADisableMinimumFrameDurationOnPhone</key>
 		<true/>
 		<key>CFBundleDevelopmentRegion</key>

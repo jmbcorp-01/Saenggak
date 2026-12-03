@@ -65,10 +65,16 @@ export class MemoryRepo implements Repository {
     return this.suspended.has(userId);
   }
 
-  async setPhoto(userId: string, key: string) {
+  /** Users whose photo is their own camera-taken face. */
+  faces = new Set<string>();
+
+  async setPhoto(userId: string, key: string | null, face = false) {
     if (!this.users.has(userId)) return null;
     const previous = this.photos.get(userId) ?? null;
-    this.photos.set(userId, key);
+    if (key) this.photos.set(userId, key);
+    else this.photos.delete(userId);
+    if (key && face) this.faces.add(userId);
+    else this.faces.delete(userId);
     return { previous };
   }
   /** Published posts the app is pretended to hold besides these ones. */

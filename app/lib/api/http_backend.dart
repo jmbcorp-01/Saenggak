@@ -91,8 +91,15 @@ class HttpBackend implements Backend {
   );
 
   @override
-  Future<Profile> setPhoto(Uint8List jpeg) async {
-    final res = await _send('PUT', 'me/photo', body: {'jpeg': base64Encode(jpeg)});
+  Future<Profile> removeMyPhoto() async => Profile.fromJson(_ok(await _send('DELETE', 'me/photo')));
+
+  @override
+  Future<Profile> setPhoto(Uint8List jpeg, {bool fromAlbum = false}) async {
+    final res = await _send(
+      'PUT',
+      'me/photo',
+      body: {'jpeg': base64Encode(jpeg), 'source': fromAlbum ? 'album' : 'camera'},
+    );
     final j = _json(res);
     if (res.statusCode >= 300) {
       final code = j['error'] == 'photo_refused' ? j['problem'] : j['error'];

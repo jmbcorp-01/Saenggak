@@ -67,8 +67,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('씨앗'), findsOneWidget);
-    expect(find.text('새싹까지 1편 남았어요'), findsOneWidget);
+    // The level card has its own title and red segments; the follow card
+    // a people icon and one unbroken bar, so the two never read as one.
+    expect(find.text('내 단계: 씨앗 → 새싹'), findsOneWidget);
+    expect(find.textContaining('쓴 날 7/7 · 쓴 글 9/10'), findsOneWidget);
+    expect(find.byKey(const Key('level-bar')), findsOneWidget);
+    expect(find.text('팔로우 열기 · 3일 남았어요'), findsOneWidget);
+    expect(find.byKey(const Key('follow-bar')), findsOneWidget);
     await tester.tap(find.byKey(const Key('level-row')));
     await tester.pumpAndSettle();
     expect(find.text('지금 단계'), findsOneWidget);
