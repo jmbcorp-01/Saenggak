@@ -31,6 +31,10 @@ String templateName(String s) => switch (s) {
   'rain-window' => t('비 오는 버스 창'),
   'paper-boats' => t('종이배'),
   'night-lights' => t('밤의 불빛'),
+  'first-snow' => t('첫눈 오는 골목'),
+  'desk-lamp' => t('책상 위 스탠드'),
+  'dusk-sea' => t('노을 지는 바다'),
+  'forest-light' => t('숲길 햇살'),
   _ => s,
 };
 

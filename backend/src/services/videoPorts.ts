@@ -10,6 +10,10 @@ export const TEMPLATES = {
   'rain-window': 'a bus window on a rainy evening, city lights blurred: tiredness, the way home, being kind to oneself',
   'paper-boats': 'paper boats on a calm stream in the morning: letting go, small worries floating away',
   'night-lights': 'rooftops at night, warm lights rising like lanterns: not being alone, others thinking the same',
+  'first-snow': 'the first snow in a quiet alley under a streetlamp, one window lit: winter, waiting, small joys, missing someone',
+  'desk-lamp': 'a notebook under a desk lamp at night, a pencil writing, a warm mug: writing things down, sorting out the day',
+  'dusk-sea': 'the sea at sunset, waves on the sand, birds heading home: ending the day, putting it down, letting it settle',
+  'forest-light': 'sunlight through trees on a forest path, dust floating in the light: slowing down, breathing, walking on',
 } as const;
 export type Template = keyof typeof TEMPLATES;
 export const TEMPLATE_NAMES = Object.keys(TEMPLATES) as Template[];
