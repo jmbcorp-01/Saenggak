@@ -66,6 +66,14 @@ describe.skipIf(!url)('AuroraOutreachRepository on Postgres', () => {
     await client?.end();
   });
 
+  it('keeps who signs the drafts, and replaces it on a save', async () => {
+    // Until one is saved, the company's own sender signs.
+    expect(await repo.sender()).toEqual({ name: '서진호', role: '대표', company: 'JMB Corporation', email: 'support@saenggak.app' });
+    await repo.saveSender(ADMIN, { name: '홍길동', role: '대표', company: 'JMB Corporation', email: 'hello@saenggak.app' });
+    await repo.saveSender(ADMIN, { name: '홍길동', role: '대표이사', company: 'JMB Corporation', email: 'support@saenggak.app' });
+    expect(await repo.sender()).toEqual({ name: '홍길동', role: '대표이사', company: 'JMB Corporation', email: 'support@saenggak.app' });
+  });
+
   it('counts people and when the first goal was reached', async () => {
     const g = await repo.goals();
     expect(g.users).toBe(12);

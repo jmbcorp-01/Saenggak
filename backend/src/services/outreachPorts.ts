@@ -107,14 +107,49 @@ export interface OutreachStore {
   updatePlace(adminId: string, id: string, p: { status?: PlaceStatus; draft?: string; note?: string }): Promise<boolean>;
   /** Saves a draft with the place's own link code, made the first time. */
   saveDraft(id: string, draft: string, linkCode: string, label: string, channel: string): Promise<string>;
+  /** Who signs outreach messages, or null before it is set. */
+  sender(): Promise<Sender | null>;
+  saveSender(adminId: string, s: Sender): Promise<void>;
+}
+
+/**
+ * Who signs outreach messages: a real person at a real company, with an
+ * address that takes replies. Set once on the console; the code adds it to
+ * every draft, so Claude never writes or changes it.
+ */
+export interface Sender {
+  name: string;
+  role: string;
+  company: string;
+  email: string;
+}
+
+/** Who signs until someone sets another sender on the console. */
+export const DEFAULT_SENDER: Sender = { name: '서진호', role: '대표', company: 'JMB Corporation', email: 'support@saenggak.app' };
+
+/** What a channel actually has, read from its platform when we can, so a draft can name it. */
+export interface ChannelFacts {
+  title: string;
+  description: string;
+  /** Newest first. */
+  recentVideos: string[];
+}
+
+/** Claude's draft for one place: a title (email subject or board post title) and the body. */
+export interface OutreachText {
+  subject: string;
+  message: string;
 }
 
 /** Claude's side: groups of likely users, where they are, and what to say. */
 export interface Strategist {
   personas(count: number, avoid: string[]): Promise<PersonaInput[]>;
   places(persona: PersonaInput): Promise<FoundPlace[]>;
-  /** A message for one place; {link} marks where the invite link goes. */
-  outreach(persona: PersonaInput, place: FoundPlace): Promise<string>;
+  /**
+   * A message for one place; {link} marks where the invite link goes. Facts
+   * about the channel, when known, are the only specifics it may mention.
+   */
+  outreach(persona: PersonaInput, place: FoundPlace, extra?: { facts?: ChannelFacts | null; sender?: Sender | null }): Promise<OutreachText>;
 }
 
 /** A search API that finds real places for a keyword. */

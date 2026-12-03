@@ -92,6 +92,31 @@ void main() {
     expect(place.linkCode, startsWith('o-demo'));
   });
 
+  testWidgets('sets who signs the drafts, from the draft itself, and the redraft is signed', (tester) async {
+    final backend = DemoBackend();
+    await openConsole(tester, backend);
+    await go(tester, 'targets');
+    await tester.tap(find.byKey(const Key('place-draft-pl-1')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('보내는 사람이 아직 없어서'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('draft-set-sender')));
+    await tester.pumpAndSettle();
+    // The app's own address and company are filled in to start with.
+    expect(tester.widget<TextField>(find.byKey(const Key('sender-email'))).controller!.text, 'support@saenggak.app');
+    await tester.tap(find.byKey(const Key('sender-save')));
+    await tester.pumpAndSettle();
+    expect(find.text('이름, 직함, 이메일을 모두 넣어 주세요.'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('sender-name')), '홍길동');
+    await tester.enterText(find.byKey(const Key('sender-role')), '대표');
+    await tester.tap(find.byKey(const Key('sender-save')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('보내는 사람이 아직 없어서'), findsNothing);
+    final text = tester.widget<TextField>(find.byKey(const Key('draft-text'))).controller!.text;
+    expect(text, startsWith('제목: [제휴 문의]'));
+    expect(text, contains('홍길동 드림\n대표 · JMB Corporation (생각 Saenggak)\nsupport@saenggak.app'));
+    expect((await backend.outreachSender())?.name, '홍길동');
+  });
+
   testWidgets('adds a group by hand and archives it', (tester) async {
     final backend = DemoBackend();
     await openConsole(tester, backend);
