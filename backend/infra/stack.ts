@@ -155,6 +155,8 @@ export class SaenggakStack extends Stack {
         timeout: Duration.seconds(timeout),
         environment,
         bundling: { minify: true, sourceMap: true },
+        // Old versions (only the admin function publishes them) go when the alias moves on.
+        currentVersionOptions: { removalPolicy: RemovalPolicy.DESTROY },
         // Access and error logs are kept three months, as the privacy policy says.
         logGroup: new logs.LogGroup(this, `${name}Logs`, {
           retention: logs.RetentionDays.THREE_MONTHS,
@@ -338,7 +340,11 @@ export class SaenggakStack extends Stack {
     const M = apigw.HttpMethod;
     const writeIntegration = new HttpLambdaIntegration('Write', write);
     const apiIntegration = new HttpLambdaIntegration('ApiFn', api);
-    const adminIntegration = new HttpLambdaIntegration('AdminFn', admin);
+    // The admin function has more routes than its resource policy can hold one
+    // statement each for (20 KB; PR #54's deploy hit it). So the API calls it
+    // through an alias, whose own policy has one statement for the whole API.
+    const adminLive = new lambda.Alias(this, 'AdminLive', { aliasName: 'live', version: admin.currentVersion });
+    const adminIntegration = new HttpLambdaIntegration('AdminFnLive', adminLive, { scopePermissionToRoute: false });
     const growthIntegration = new HttpLambdaIntegration('GrowthFn', growth);
     const publicIntegration = new HttpLambdaIntegration('PublicFn', publicPages);
     const pushIntegration = new HttpLambdaIntegration('PushFn', push);
@@ -408,6 +414,8 @@ export class SaenggakStack extends Stack {
       ['/admin/personas/{id}/find', M.POST, adminIntegration],
       ['/admin/places/{id}', M.PUT, adminIntegration],
       ['/admin/places/{id}/draft', M.POST, adminIntegration],
+      ['/admin/outreach-sender', M.GET, adminIntegration],
+      ['/admin/outreach-sender', M.PUT, adminIntegration],
       ['/admin/search-keys', M.GET, adminIntegration],
       ['/admin/search-keys', M.PUT, adminIntegration],
       ['/admin/app-version', M.GET, adminIntegration],
@@ -418,6 +426,7 @@ export class SaenggakStack extends Stack {
       ['/admin/videos/{id}/decision', M.POST, adminIntegration],
       ['/admin/videos/{id}/mark', M.POST, adminIntegration],
       ['/admin/videos/{id}/publish', M.POST, adminIntegration],
+      ['/admin/videos/{id}/tiktok', M.GET, adminIntegration],
       ['/admin/videos/accounts', M.GET, adminIntegration],
       ['/admin/videos/accounts/{channel}', M.DELETE, adminIntegration],
       ['/admin/videos/accounts/{channel}/app', M.PUT, adminIntegration],

@@ -244,3 +244,23 @@ class SearchKeys {
   final bool youtube;
   final bool naver;
 }
+
+/// Who signs outreach drafts: a real name, role and company, and an address
+/// that takes replies. The server adds it to every draft.
+class OutreachSender {
+  const OutreachSender({required this.name, required this.role, required this.company, required this.email});
+
+  factory OutreachSender.fromJson(Map<String, dynamic> j) => OutreachSender(
+    name: j['name'] as String? ?? '',
+    role: j['role'] as String? ?? '',
+    company: j['company'] as String? ?? '',
+    email: j['email'] as String? ?? '',
+  );
+
+  final String name;
+  final String role;
+  final String company;
+  final String email;
+
+  Map<String, dynamic> toJson() => {'name': name, 'role': role, 'company': company, 'email': email};
+}

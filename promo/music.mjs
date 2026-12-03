@@ -69,6 +69,54 @@ export const PIECES = {
     end: ['G2', 'D3', 'B3', 'D4'],
     seed: 53,
   },
+  'first-snow': {
+    bpm: 60,
+    lead: 'musicbox',
+    chords: [
+      ['E2', 'B2', 'G#3', 'D#4'],
+      ['C#3', 'G#3', 'E4', 'B4'],
+      ['A2', 'E3', 'C#4', 'G#4'],
+      ['B2', 'F#3', 'D#4', 'F#4'],
+    ],
+    end: ['E3', 'B3', 'G#4', 'B4'],
+    seed: 67,
+  },
+  'desk-lamp': {
+    bpm: 70,
+    lead: 'piano',
+    chords: [
+      ['F2', 'C3', 'A3', 'E4'],
+      ['D2', 'A2', 'F3', 'C4'],
+      ['Bb2', 'F3', 'D4', 'A4'],
+      ['C3', 'G3', 'Bb3', 'E4'],
+    ],
+    end: ['F2', 'C3', 'A3', 'C4'],
+    seed: 79,
+  },
+  'dusk-sea': {
+    bpm: 62,
+    lead: 'piano',
+    chords: [
+      ['Eb2', 'Bb2', 'G3', 'D4'],
+      ['C3', 'G3', 'Eb4', 'Bb4'],
+      ['Ab2', 'Eb3', 'C4', 'G4'],
+      ['Bb2', 'F3', 'D4', 'F4'],
+    ],
+    end: ['Eb2', 'Bb2', 'G3', 'Bb3'],
+    seed: 89,
+  },
+  'forest-light': {
+    bpm: 76,
+    lead: 'musicbox',
+    chords: [
+      ['A2', 'E3', 'C#4', 'G#4'],
+      ['F#2', 'C#3', 'A3', 'E4'],
+      ['D3', 'A3', 'F#4', 'A4'],
+      ['E3', 'B3', 'G#4', 'B4'],
+    ],
+    end: ['A2', 'E3', 'C#4', 'E4'],
+    seed: 97,
+  },
 };
 
 function rng(seed) {

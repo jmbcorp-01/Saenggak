@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>생각 · 첫눈 오는 골목</title>
+<style>html,body{margin:0;background:#111;height:100%}canvas{display:block;height:100vh;margin:0 auto}</style>
+</head>
+<body>
+<canvas></canvas>
+<script type="module">
+// The first snow in a quiet alley at night: a streetlamp throws a warm cone,
+// flakes drift down in three depths, the rooftops and the ground slowly turn
+// white, and one lit window waits. The words fall in with the snow.
+import { H, TIMING, W, endCard, grain, lerp, rng, scene, sketch, span, story, vignette } from './lib.js';
+
+// Three depths of snow: far (small, slow), middle, near (big, soft, fast).
+const flakes = (() => {
+  const r = rng(101);
+  return [0, 1, 2].flatMap((d) =>
+    Array.from({ length: [90, 60, 26][d] }, () => ({
+      d, x: r() * W, y: r() * H, s: [2, 4, 8][d] + r() * [1.5, 2.5, 5][d], v: [45, 80, 140][d] + r() * 30, sway: 10 + r() * 30, p: r() * 6.28,
+    })),
+  );
+})();
+const houses = (() => {
+  const r = rng(107);
+  const out = [];
+  let x = -30;
+  while (x < W + 30) {
+    const w = 170 + r() * 150;
+    out.push({ x, w, top: 1380 + r() * 120, roof: 40 + r() * 50, seed: Math.floor(r() * 1000), lit: r() < 0.35 });
+    x += w - 4;
+  }
+  return out;
+})();
+
+function flake(ctx, f, t) {
+  const y = ((f.y + t * f.v) % (H + 40)) - 20;
+  const x = f.x + Math.sin(t * 0.7 + f.p + y / 300) * f.sway;
+  ctx.globalAlpha = [0.45, 0.7, 0.85][f.d];
+  ctx.beginPath();
+  ctx.arc(x, y, f.s, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+scene(TIMING.length, (ctx, t, data) => {
+  const white = span(t, 0.5, 13); // how much snow has settled
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#10172b');
+  sky.addColorStop(0.6, '#232c47');
+  sky.addColorStop(1, '#3b3f58');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, H);
+
+  // The far snow, behind everything.
+  ctx.save();
+  ctx.fillStyle = '#e8eefc';
+  for (const f of flakes) if (f.d === 0) flake(ctx, f, t);
+  ctx.restore();
+
+  // Houses along the alley, their roofs turning white.
+  for (const b of houses) {
+    const body = [[b.x, H], [b.x, b.top], [b.x + b.w / 2, b.top - b.roof], [b.x + b.w, b.top], [b.x + b.w, H]];
+    ctx.fillStyle = '#151a2c';
+    sketch(ctx, body, t, { wobble: 3, seed: b.seed, close: true });
+    ctx.fill();
+    ctx.strokeStyle = '#2a3048';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.strokeStyle = `rgba(240,244,255,${0.25 + 0.7 * white})`;
+    ctx.lineWidth = 4 + 10 * white;
+    ctx.lineCap = 'round';
+    sketch(ctx, [[b.x + 4, b.top - 2], [b.x + b.w / 2, b.top - b.roof - 2], [b.x + b.w - 4, b.top - 2]], t, { wobble: 3, seed: b.seed + 1 });
+    ctx.stroke();
+    if (b.lit) {
+      const wx = b.x + b.w / 2 - 26;
+      const wy = b.top + 50;
+      const g = ctx.createRadialGradient(wx + 26, wy + 30, 4, wx + 26, wy + 30, 120);
+      g.addColorStop(0, 'rgba(255,200,120,0.35)');
+      g.addColorStop(1, 'rgba(255,200,120,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(wx - 100, wy - 100, 252, 260);
+      ctx.fillStyle = '#ffcf86';
+      sketch(ctx, [[wx, wy], [wx + 52, wy], [wx + 52, wy + 60], [wx, wy + 60]], t, { wobble: 1.5, seed: b.seed + 2, close: true });
+      ctx.fill();
+      ctx.strokeStyle = '#3a2f2a';
+      ctx.lineWidth = 3;
+      sketch(ctx, [[wx + 26, wy], [wx + 26, wy + 60]], t, { wobble: 1, seed: b.seed + 3 });
+      ctx.stroke();
+    }
+  }
+
+  // The ground, white creeping in.
+  ctx.fillStyle = `rgb(${Math.round(lerp(40, 222, white))},${Math.round(lerp(44, 228, white))},${Math.round(lerp(64, 240, white))})`;
+  const ground = [];
+  for (let x = -20; x <= W + 20; x += 60) ground.push([x, 1700 + Math.sin(x / 140) * 14]);
+  sketch(ctx, [[-20, H], ...ground, [W + 20, H]], t, { wobble: 3, seed: 5, close: true });
+  ctx.fill();
+
+  // The streetlamp and its warm cone of light.
+  const lx = 190;
+  const ly = 1010;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const cone = ctx.createRadialGradient(lx, ly, 10, lx, ly + 300, 700);
+  cone.addColorStop(0, 'rgba(255,214,150,0.45)');
+  cone.addColorStop(0.5, 'rgba(255,200,130,0.12)');
+  cone.addColorStop(1, 'rgba(255,200,130,0)');
+  ctx.fillStyle = cone;
+  ctx.beginPath();
+  ctx.moveTo(lx - 30, ly);
+  ctx.lineTo(lx + 30, ly);
+  ctx.lineTo(lx + 420, 1760);
+  ctx.lineTo(lx - 420, 1760);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle = '#0b0e18';
+  ctx.lineWidth = 16;
+  sketch(ctx, [[lx - 60, 1730], [lx - 60, ly - 40], [lx, ly - 40]], t, { wobble: 3, seed: 8 });
+  ctx.stroke();
+  ctx.fillStyle = '#0b0e18';
+  sketch(ctx, [[lx - 34, ly - 50], [lx + 34, ly - 50], [lx + 24, ly], [lx - 24, ly]], t, { wobble: 2, seed: 9, close: true });
+  ctx.fill();
+  ctx.fillStyle = '#ffe2a8';
+  ctx.beginPath();
+  ctx.arc(lx, ly + 4, 12, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Middle snow, catching the lamp's light as it passes.
+  ctx.save();
+  for (const f of flakes) {
+    if (f.d !== 1) continue;
+    const y = ((f.y + t * f.v) % (H + 40)) - 20;
+    const x = f.x + Math.sin(t * 0.7 + f.p + y / 300) * f.sway;
+    ctx.fillStyle = Math.hypot(x - lx, (y - ly) * 0.6) < 380 && y > ly ? '#fff1d2' : '#eef2ff';
+    flake(ctx, f, t);
+  }
+  ctx.restore();
+
+  story(ctx, t, data, { color: '#f8f6f0', glow: 'rgba(170,190,255,0.55)', top: 520, size: 58, label: '#c6cde3' });
+
+  // Near snow, soft and over the words.
+  ctx.save();
+  ctx.fillStyle = '#ffffff';
+  ctx.shadowColor = 'rgba(255,255,255,0.7)';
+  ctx.shadowBlur = 12;
+  for (const f of flakes) if (f.d === 2) flake(ctx, f, t);
+  ctx.restore();
+
+  vignette(ctx, 0.5);
+  endCard(ctx, t, span(t, TIMING.endAt, TIMING.endAt + 1.3), data);
+  grain(ctx, t, 0.07);
+});
+</script>
+</body>
+</html>

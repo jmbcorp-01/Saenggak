@@ -200,6 +200,12 @@ abstract class Backend {
   Future<PersonaPlaces> personaPlaces(String personaId);
   Future<FindReport> findPlaces(String personaId);
 
+  /// Who signs outreach drafts, or null before it is set.
+  Future<OutreachSender?> outreachSender();
+
+  /// Throws [ApiException] `bad_request` when a field is missing or the email is not one.
+  Future<OutreachSender> saveOutreachSender(OutreachSender sender);
+
   /// Which place-search APIs have keys. The keys never come back.
   Future<SearchKeys> searchKeys();
 
@@ -232,6 +238,9 @@ abstract class Backend {
 
   /// Approves for now and starts posting; returns where it goes.
   Future<List<String>> publishVideoNow(String id, {String? caption});
+
+  /// Asks TikTok where an uploaded video is now (PROCESSING_UPLOAD, SEND_TO_USER_INBOX, PUBLISH_COMPLETE, FAILED).
+  Future<({String status, String? failReason})> tiktokVideoStatus(String id);
 
   /// YouTube and TikTok: whether each app is saved and signed in.
   Future<List<VideoAccount>> videoAccounts();

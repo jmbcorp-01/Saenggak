@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>생각 · 숲길 햇살</title>
+<style>html,body{margin:0;background:#111;height:100%}canvas{display:block;height:100vh;margin:0 auto}</style>
+</head>
+<body>
+<canvas></canvas>
+<script type="module">
+// A path through the woods in the late morning: light falls between the
+// trees in slanting shafts, dust floats in it, a leaf spins down, and the
+// path leads on. The words sit in a soft clearing of light.
+import { H, TIMING, W, endCard, grain, rng, scene, sketch, span, story, vignette } from './lib.js';
+
+const trunks = (() => {
+  const r = rng(201);
+  const far = Array.from({ length: 9 }, (_, k) => ({ x: k * 130 + r() * 60, w: 26 + r() * 20, c: '#8fa58a', seed: 210 + k }));
+  // Middle trunks sit behind the light around the words; near ones frame the edges.
+  const mid = [
+    { x: 760, w: 70, c: '#5f7350', seed: 232 },
+    { x: 260, w: 60, c: '#66794f', seed: 233 },
+  ];
+  const near = [
+    { x: 20, w: 110, c: '#3d4a33', seed: 230 },
+    { x: 1060, w: 120, c: '#36422e', seed: 231 },
+  ];
+  return { far, mid, near };
+})();
+const motes = (() => {
+  const r = rng(241);
+  return Array.from({ length: 60 }, () => ({ x: r() * W, y: r() * H, s: 1.5 + r() * 3, v: 4 + r() * 10, p: r() * 6.28 }));
+})();
+const leaves = (() => {
+  const r = rng(251);
+  return Array.from({ length: 4 }, (_, k) => ({ x: 150 + r() * 780, at: k * 4 + r() * 2, v: 120 + r() * 60, p: r() * 6, c: ['#d9a441', '#9cb85a', '#c97b3c', '#b5c46a'][k] }));
+})();
+
+function trunk(ctx, b, t, top, bottom) {
+  ctx.fillStyle = b.c;
+  sketch(ctx, [[b.x - b.w / 2, top], [b.x + b.w / 2, top], [b.x + b.w / 2 + 8, bottom], [b.x - b.w / 2 - 8, bottom]], t, { wobble: 3, seed: b.seed, close: true });
+  ctx.fill();
+}
+
+scene(TIMING.length, (ctx, t, data) => {
+  const air = ctx.createLinearGradient(0, 0, 0, H);
+  air.addColorStop(0, '#e4efd6');
+  air.addColorStop(0.5, '#c7dbb4');
+  air.addColorStop(1, '#9db88a');
+  ctx.fillStyle = air;
+  ctx.fillRect(0, 0, W, H);
+
+  for (const b of trunks.far) trunk(ctx, b, t, 0, 1500);
+  // Far foliage, soft blobs along the top.
+  ctx.fillStyle = 'rgba(110,150,95,0.55)';
+  for (let k = 0; k < 14; k++) {
+    ctx.beginPath();
+    ctx.arc(k * 85, 60 + Math.sin(k * 1.7) * 50, 130, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // The path, narrowing into the distance.
+  ctx.fillStyle = '#d9c9a0';
+  sketch(ctx, [[200, H], [470, 1420], [600, 1420], [900, H]], t, { wobble: 4, seed: 261, close: true });
+  ctx.fill();
+  ctx.fillStyle = '#7f9b63';
+  sketch(ctx, [[-20, H], [-20, 1460], [470, 1420], [200, H]], t, { wobble: 4, seed: 262, close: true });
+  ctx.fill();
+  sketch(ctx, [[W + 20, H], [W + 20, 1460], [600, 1420], [900, H]], t, { wobble: 4, seed: 263, close: true });
+  ctx.fill();
+  // Grass tufts.
+  ctx.strokeStyle = '#5c7a45';
+  ctx.lineWidth = 3;
+  for (let k = 0; k < 26; k++) {
+    const gx = (k * 97) % W;
+    const gy = 1500 + ((k * 53) % 380);
+    if (gx > 260 && gx < 820 && gy < 1700) continue;
+    sketch(ctx, [[gx - 12, gy - 30], [gx, gy], [gx + 4, gy - 40], [gx + 8, gy], [gx + 20, gy - 26]], t, { wobble: 2, seed: 270 + k });
+    ctx.stroke();
+  }
+
+  // Shafts of light, breathing slowly.
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let k = 0; k < 5; k++) {
+    const x = 120 + k * 210;
+    const a = 0.08 + 0.05 * Math.sin(t * 0.5 + k * 1.3);
+    const g = ctx.createLinearGradient(x, 0, x + 500, H);
+    g.addColorStop(0, `rgba(255,250,215,${a * 1.6})`);
+    g.addColorStop(1, 'rgba(255,250,215,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(x, -10);
+    ctx.lineTo(x + 70 + k * 10, -10);
+    ctx.lineTo(x + 560, H);
+    ctx.lineTo(x + 380, H);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+
+  for (const b of trunks.mid) trunk(ctx, b, t, -20, 1560);
+
+  // A soft clearing of light behind the words.
+  const clear = ctx.createRadialGradient(W / 2, 700, 40, W / 2, 700, 560);
+  clear.addColorStop(0, 'rgba(250,252,240,0.78)');
+  clear.addColorStop(0.7, 'rgba(250,252,240,0.5)');
+  clear.addColorStop(1, 'rgba(250,252,240,0)');
+  ctx.fillStyle = clear;
+  ctx.fillRect(0, 0, W, 1400);
+
+  // Near trunks at the edges, framing the view.
+  for (const b of trunks.near) trunk(ctx, b, t, -20, H + 20);
+
+  // Dust in the light.
+  for (const m of motes) {
+    const y = ((m.y - t * m.v) % H + H) % H;
+    ctx.fillStyle = `rgba(255,250,220,${0.4 + 0.4 * Math.sin(t * 1.4 + m.p)})`;
+    ctx.beginPath();
+    ctx.arc(m.x + Math.sin(t * 0.4 + m.p) * 18, y, m.s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Leaves spinning down.
+  for (const l of leaves) {
+    if (t < l.at) continue;
+    const y = -40 + (t - l.at) * l.v;
+    if (y > H + 40) continue;
+    ctx.save();
+    ctx.translate(l.x + Math.sin((t - l.at) * 1.6 + l.p) * 70, y);
+    ctx.rotate(Math.sin((t - l.at) * 2 + l.p) * 0.9);
+    ctx.fillStyle = l.c;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 24, 11, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(60,50,20,0.5)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-22, 0);
+    ctx.lineTo(22, 0);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  story(ctx, t, data, { color: '#24331f', top: 560, size: 58, label: '#5b6e4c' });
+
+  vignette(ctx, 0.3);
+  endCard(ctx, t, span(t, TIMING.endAt, TIMING.endAt + 1.3), data);
+  grain(ctx, t, 0.07);
+});
+</script>
+</body>
+</html>

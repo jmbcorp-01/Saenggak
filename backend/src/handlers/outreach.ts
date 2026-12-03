@@ -5,6 +5,8 @@ import {
   PERSONA_STATUSES,
   PLACE_KINDS,
   PLACE_STATUSES,
+  type ChannelFacts,
+  type FoundPlace,
   type OutreachStore,
   type PersonaStatus,
   type PlaceFinder,
@@ -13,7 +15,7 @@ import {
   type Strategist,
 } from '../services/outreachPorts.js';
 import { usable, type SocialTokens } from '../services/meta.js';
-import { cleanPersona, hashtagUrl, safeUrl } from '../services/strategist.js';
+import { cleanPersona, cleanSender, hashtagUrl, safeUrl } from '../services/strategist.js';
 import { isUuid, json, parseBody, type Event } from './http.js';
 
 export type OutreachDeps = {
@@ -23,6 +25,8 @@ export type OutreachDeps = {
   finders: () => Promise<PlaceFinder[]>;
   /** https://saenggak.app */
   site: string;
+  /** Reads what a place's channel actually has (recent videos), when a key allows. */
+  channelFacts?: (place: FoundPlace) => Promise<ChannelFacts | null>;
   /** Where the search keys live (the social tokens secret). */
   tokens?: { read(): Promise<SocialTokens>; patch(p: Partial<SocialTokens>): Promise<SocialTokens> };
 };
@@ -50,6 +54,8 @@ const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slic
  *   POST /admin/personas/{id}/places        { kind, name, url?, audience?, note? }  added by hand
  *   PUT  /admin/places/{id}                 { status?, draft?, note? }
  *   POST /admin/places/{id}/draft           Claude drafts the message, with the place's own link
+ *   GET  /admin/outreach-sender             { sender }: who signs the drafts, or null
+ *   PUT  /admin/outreach-sender             { name, role, company?, email }
  *   GET  /admin/search-keys                 { youtube, naver }: which search APIs have keys
  *   PUT  /admin/search-keys                 { youtubeApiKey?, naverClientId?, naverClientSecret? }  "" forgets one
  * Returns null for any other route.
@@ -145,8 +151,18 @@ export async function outreachRoutes(deps: OutreachDeps, event: Event, me: strin
 
     case 'POST /admin/places/{id}/draft': {
       if (!isUuid(id)) return json(400, { error: 'bad_request' });
-      const out = await draftOutreach({ store, strategist: deps.strategist, site: deps.site }, id);
+      const out = await draftOutreach({ store, strategist: deps.strategist, site: deps.site, channelFacts: deps.channelFacts }, id);
       return out ? json(200, out) : json(404, { error: 'not_found' });
+    }
+
+    case 'GET /admin/outreach-sender':
+      return json(200, { sender: await store.sender() });
+
+    case 'PUT /admin/outreach-sender': {
+      const sender = cleanSender(parseBody(event) ?? {});
+      if (!sender) return json(400, { error: 'bad_request' });
+      await store.saveSender(me, sender);
+      return json(200, { sender });
     }
 
     case 'GET /admin/search-keys': {

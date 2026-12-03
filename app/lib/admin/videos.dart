@@ -31,6 +31,10 @@ String templateName(String s) => switch (s) {
   'rain-window' => t('비 오는 버스 창'),
   'paper-boats' => t('종이배'),
   'night-lights' => t('밤의 불빛'),
+  'first-snow' => t('첫눈 오는 골목'),
+  'desk-lamp' => t('책상 위 스탠드'),
+  'dusk-sea' => t('노을 지는 바다'),
+  'forest-light' => t('숲길 햇살'),
   _ => s,
 };
 
@@ -324,6 +328,25 @@ class _VideoCardState extends State<_VideoCard> {
     }
   }
 
+  Future<void> _tiktokStatus() async {
+    setState(() => _busy = true);
+    try {
+      final s = await AdminScope.of(context).backend.tiktokVideoStatus(widget.video.id);
+      if (!mounted) return;
+      toast(context, switch (s.status) {
+        'SEND_TO_USER_INBOX' => t('틱톡: 알림을 보냈어요. 틱톡 앱 알림에서 눌러 게시해 주세요.'),
+        'PUBLISH_COMPLETE' => t('틱톡: 게시까지 끝났어요.'),
+        'FAILED' => t('틱톡: 처리에 실패했어요 ({0}).', [s.failReason ?? '이유 없음']),
+        'PROCESSING_UPLOAD' || 'PROCESSING_DOWNLOAD' => t('틱톡: 아직 처리 중이에요. 잠시 뒤 다시 확인해 주세요.'),
+        _ => t('틱톡 상태: {0}', [s.status]),
+      });
+    } catch (e) {
+      if (mounted) toast(context, failure(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _skip() =>
       _run(() => AdminScope.of(context).backend.decideVideo(widget.video.id, approve: false), t('건너뛰었어요.'));
 
@@ -400,6 +423,12 @@ class _VideoCardState extends State<_VideoCard> {
             if (v.videoUrl != null)
               TextButton.icon(onPressed: _open, icon: const Icon(Icons.play_circle_outline), label: Text(t('영상 열기'))),
             TextButton(onPressed: _copyCaption, child: Text(t('캡션 복사'))),
+            if (v.posted.containsKey('tiktok'))
+              TextButton(
+                key: const Key('video-tiktok-status'),
+                onPressed: _busy ? null : _tiktokStatus,
+                child: Text(t('틱톡 상태 확인')),
+              ),
             if (review) ...[
               TextButton(key: const Key('video-skip'), onPressed: _busy ? null : _skip, child: Text(t('건너뛰기'))),
               TextButton(onPressed: _busy ? null : () => _mark('posted'), child: Text(t('직접 올렸어요'))),

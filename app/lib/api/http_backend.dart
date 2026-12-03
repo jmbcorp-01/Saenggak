@@ -505,6 +505,17 @@ class HttpBackend implements Backend {
       FindReport.fromJson(_ok(await _send('POST', 'admin/personas/$personaId/find')));
 
   @override
+  Future<OutreachSender?> outreachSender() async {
+    final s = _ok(await _send('GET', 'admin/outreach-sender'))['sender'];
+    return s is Map<String, dynamic> ? OutreachSender.fromJson(s) : null;
+  }
+
+  @override
+  Future<OutreachSender> saveOutreachSender(OutreachSender sender) async => OutreachSender.fromJson(
+    _ok(await _send('PUT', 'admin/outreach-sender', body: sender.toJson()))['sender'] as Map<String, dynamic>,
+  );
+
+  @override
   Future<SearchKeys> searchKeys() async => SearchKeys.fromJson(_ok(await _send('GET', 'admin/search-keys')));
 
   @override
@@ -582,6 +593,12 @@ class HttpBackend implements Backend {
   Future<List<String>> publishVideoNow(String id, {String? caption}) async {
     final j = _ok(await _send('POST', 'admin/videos/$id/publish', body: {'caption': ?caption}));
     return (j['channels'] as List).cast<String>();
+  }
+
+  @override
+  Future<({String status, String? failReason})> tiktokVideoStatus(String id) async {
+    final j = _ok(await _send('GET', 'admin/videos/$id/tiktok'));
+    return (status: j['status'] as String, failReason: j['failReason'] as String?);
   }
 
   @override

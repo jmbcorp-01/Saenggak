@@ -1,5 +1,6 @@
 import { ACTIVE_FROM } from './growthRepository.js';
 import {
+  DEFAULT_SENDER,
   GOALS,
   type FoundPlace,
   type GoalProgress,
@@ -11,8 +12,10 @@ import {
   type PlaceKind,
   type PlaceSource,
   type PlaceStatus,
+  type Sender,
 } from './outreachPorts.js';
 import { AuroraRepository } from './repository.js';
+import { cleanSender } from './strategist.js';
 
 const list = (v: unknown) =>
   String(v ?? '')
@@ -287,5 +290,24 @@ export class AuroraOutreachRepository extends AuroraRepository implements Outrea
     );
     if (!r) throw new Error('place not found');
     return r.link_code as string;
+  }
+
+  async sender(): Promise<Sender | null> {
+    const [r] = await this.query(`SELECT value::text FROM promo_settings WHERE key = 'outreach_sender'`);
+    if (!r) return DEFAULT_SENDER;
+    try {
+      return cleanSender(JSON.parse(r.value as string) as Record<string, unknown>) ?? DEFAULT_SENDER;
+    } catch {
+      return DEFAULT_SENDER;
+    }
+  }
+
+  async saveSender(adminId: string, s: Sender): Promise<void> {
+    await this.query(
+      `INSERT INTO promo_settings (key, value, updated_by, updated_at)
+       VALUES ('outreach_sender', CAST(:v AS jsonb), :admin::uuid, now())
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now()`,
+      { admin: adminId, v: JSON.stringify(s) },
+    );
   }
 }

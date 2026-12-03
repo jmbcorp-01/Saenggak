@@ -907,6 +907,23 @@ class DemoBackend implements Backend {
   }
 
   var _searchKeys = const SearchKeys();
+  OutreachSender? _sender;
+
+  @override
+  Future<OutreachSender?> outreachSender() async => _sender;
+
+  @override
+  Future<OutreachSender> saveOutreachSender(OutreachSender sender) async {
+    if (sender.name.trim().isEmpty || sender.role.trim().isEmpty || !sender.email.contains('@')) {
+      throw const ApiException(400, 'bad_request');
+    }
+    return _sender = OutreachSender(
+      name: sender.name.trim(),
+      role: sender.role.trim(),
+      company: sender.company.trim().isEmpty ? 'JMB Corporation' : sender.company.trim(),
+      email: sender.email.trim(),
+    );
+  }
 
   @override
   Future<SearchKeys> searchKeys() async => _searchKeys;
@@ -989,7 +1006,13 @@ class DemoBackend implements Backend {
       final place = list[at];
       final code = place.linkCode ?? 'o-demo${_next++}';
       final link = 'https://saenggak.app/i/$code';
-      final draft = '안녕하세요, 하루 한 줄을 직접 손으로 쓰는 앱 "생각"을 만든 팀이에요. ${place.name}에서 좋은 문장을 나누시는 걸 보고 연락드려요.\n\n$link';
+      final me = _sender;
+      final sign = me == null
+          ? '생각(Saenggak) 팀 드림'
+          : '${me.name} 드림\n${me.role} · ${me.company} (생각 Saenggak)\n${me.email} · saenggak.app';
+      final draft =
+          '제목: [제휴 문의] ${place.name}을 보고 연락드립니다\n\n'
+          '${place.name}님, 안녕하세요. 하루 한 줄을 직접 손으로 쓰는 앱 "생각"을 만들고 있습니다. ${place.name}에서 좋은 문장을 나누시는 걸 보고 연락드려요.\n\n$link\n\n$sign';
       list[at] = place.copyWith(draft: draft, linkCode: code, status: place.status == 'new' ? 'drafted' : null);
       return (draft: draft, link: link);
     }
@@ -1102,6 +1125,12 @@ class DemoBackend implements Backend {
   }
 
   @override
+  Future<({String status, String? failReason})> tiktokVideoStatus(String id) async {
+    if (_videos[id]?.posted['tiktok'] == null) throw const ApiException(404, 'not_found');
+    return (status: 'SEND_TO_USER_INBOX', failReason: null);
+  }
+
+  @override
   Future<List<VideoAccount>> videoAccounts() async => [for (final c in videoAccountChannels) _accounts[c]!];
 
   @override
@@ -1186,7 +1215,7 @@ List<PromoVideo> _sampleVideos(DateTime now) {
       parts: const {'hook': 8, 'warmth': 9, 'clarity': 9, 'brand': 9, 'safety': 10},
       durationS: 18,
       scheduledFor: now.subtract(const Duration(hours: 20)),
-      posted: const {'youtube': 'demo', 'instagram': 'demo'},
+      posted: const {'youtube': 'demo', 'instagram': 'demo', 'tiktok': 'demo'},
       clicks: 38,
       signups: 4,
     ),

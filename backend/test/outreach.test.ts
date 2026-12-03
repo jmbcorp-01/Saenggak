@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { adminHandler } from '../src/handlers/admin.js';
 import type { Event } from '../src/handlers/http.js';
-import { draftOutreach, findPlaces, withLink } from '../src/outreach/flows.js';
-import { koreanCount, NaverCafeFinder, YouTubeFinder, findersFrom } from '../src/services/finders.js';
+import { composeDraft, draftOutreach, findPlaces, withLink } from '../src/outreach/flows.js';
+import { channelFactsFrom, koreanCount, NaverCafeFinder, YouTubeFinder, findersFrom, youtubeChannelFacts, youtubeChannelFilter } from '../src/services/finders.js';
 import type {
   FoundPlace,
   OutreachStore,
@@ -10,6 +10,7 @@ import type {
   PersonaInput,
   Place,
   PlaceFinder,
+  Sender,
   Strategist,
 } from '../src/services/outreachPorts.js';
 import { channelOf } from '../src/services/outreachPorts.js';
@@ -60,6 +61,7 @@ function fakeStore() {
   const log: string[] = [];
   const places: Place[] = [];
   const personas: Persona[] = [persona()];
+  let sender: Sender | null = null;
   const store: OutreachStore = {
     goals: async () => ({ users: 42, active7: 12, signups14: 20, reached: ['2026-11-01', null, null, null] }),
     personas: async (st) => (log.push(`personas ${st.join(',')}`), personas),
@@ -98,6 +100,11 @@ function fakeStore() {
       p.linkCode ??= code;
       return p.linkCode;
     },
+    sender: async () => sender,
+    saveSender: async (_a, x) => {
+      log.push(`sender ${x.name}`);
+      sender = x;
+    },
   };
   return { store, log, places };
 }
@@ -105,7 +112,7 @@ function fakeStore() {
 const strategist = (over: Partial<Strategist> = {}): Strategist => ({
   personas: async (n) => Array.from({ length: n }, (_, k) => ({ ...input, name: `묶음 ${k}` })),
   places: async () => [found(), found({ kind: 'cafe', name: '필사하는 사람들' })],
-  outreach: async () => '안녕하세요, 생각 팀이에요. {link} 에서 써 보세요.',
+  outreach: async () => ({ subject: '필사 카페에 인사드려요', message: '안녕하세요, 생각 팀이에요. {link} 에서 써 보세요.' }),
   ...over,
 });
 
@@ -211,6 +218,46 @@ describe('outreach flows', () => {
     expect(await draftOutreach({ store, strategist: strategist(), site: '' }, 'nope')).toBeNull();
   });
 
+  it('signs a direct message in code and says how to opt out', () => {
+    const me = { name: '홍길동', role: '대표', company: 'JMB Corporation', email: 'hello@saenggak.app' };
+    const text = { subject: "[제휴 문의] '시 필사' 영상을 보고 연락드립니다", message: '필사하는 밤님, 안녕하세요. {link}' };
+    const d = composeDraft('youtube', text, 'https://saenggak.app/i/o-abc', me);
+    expect(d).toBe(
+      [
+        "제목: [제휴 문의] '시 필사' 영상을 보고 연락드립니다",
+        '필사하는 밤님, 안녕하세요. https://saenggak.app/i/o-abc',
+        '홍길동 드림\n대표 · JMB Corporation (생각 Saenggak)\nhello@saenggak.app · saenggak.app',
+        '채널 정보에 공개된 비즈니스 연락처로 한 번만 보내드렸습니다. 원하지 않으시면 "수신 거부"라고만 회신해 주세요. 다시 연락드리지 않겠습니다.',
+      ].join('\n\n'),
+    );
+    // Without a sender it still says who it is from and how to opt out.
+    expect(composeDraft('instagram', text, 'L', null)).toContain('JMB Corporation · saenggak.app\n\n프로필에 공개된');
+    // A board post gets a one-line sign-off, a hashtag caption nothing extra.
+    expect(composeDraft('cafe', { subject: '글 제목', message: '본문 {link}' }, 'L', me)).toBe(
+      '제목: 글 제목\n\n본문 L\n\n생각을 만든 JMB Corporation 홍길동 드림',
+    );
+    expect(composeDraft('hashtag', { subject: '', message: '캡션 {link} #필사' }, 'L', me)).toBe('캡션 L #필사');
+  });
+
+  it('gives Claude the channel’s real videos and the sender, and drafts even when the read fails', async () => {
+    const { store } = fakeStore();
+    await store.addPlaces(PERSONA, [found({ kind: 'youtube', name: '필사하는 밤', url: 'https://www.youtube.com/@pilsa' })]);
+    await store.saveSender('a', { name: '홍길동', role: '대표', company: 'JMB Corporation', email: 'hello@saenggak.app' });
+    const seen: unknown[] = [];
+    const s = strategist({
+      outreach: async (_p, _pl, extra) => (seen.push(extra), { subject: 's', message: 'm {link}' }),
+    });
+    const facts = { title: '필사하는 밤', description: '매일 밤 시를 옮겨 씁니다', recentVideos: ['윤동주 시 필사'] };
+    const d = await draftOutreach({ store, strategist: s, site: 'https://saenggak.app', channelFacts: async () => facts }, PLACE);
+    expect(seen[0]).toEqual({ facts, sender: expect.objectContaining({ name: '홍길동' }) });
+    expect(d?.draft).toContain('홍길동 드림');
+    await draftOutreach(
+      { store, strategist: s, site: 'https://saenggak.app', channelFacts: async () => Promise.reject(new Error('403')) },
+      PLACE,
+    );
+    expect(seen[1]).toEqual(expect.objectContaining({ facts: null }));
+  });
+
   it('counts each kind of place under a link channel', () => {
     expect(channelOf('hashtag')).toBe('instagram');
     expect(channelOf('cafe')).toBe('community');
@@ -267,6 +314,28 @@ describe('search APIs', () => {
       expect.objectContaining({ name: '필사하는 밤', url: 'https://www.youtube.com/@pilsa', audience: '구독자 12만명', audienceSize: 123000, verified: true }),
       expect.objectContaining({ name: '숨긴 채널', url: 'https://www.youtube.com/channel/UC2', audience: '', audienceSize: null }),
     ]);
+  });
+
+  it('reads a YouTube channel’s description and newest video titles', async () => {
+    expect(youtubeChannelFilter('https://www.youtube.com/@pilsa')).toEqual({ forHandle: '@pilsa' });
+    expect(youtubeChannelFilter('https://www.youtube.com/channel/UC1')).toEqual({ id: 'UC1' });
+    expect(youtubeChannelFilter('https://evil.example/@pilsa')).toBeNull();
+    expect(youtubeChannelFilter('not a url')).toBeNull();
+    const urls: string[] = [];
+    const facts = await youtubeChannelFacts('key-123456789', 'https://www.youtube.com/@pilsa', async (u) => {
+      urls.push(String(u));
+      return String(u).includes('/channels?')
+        ? reply({ items: [{ snippet: { title: '필사하는 밤', description: '매일 밤 시를 옮겨 씁니다' }, contentDetails: { relatedPlaylists: { uploads: 'UU1' } } }] })
+        : reply({ items: [{ snippet: { title: '윤동주 시 필사' } }, { snippet: { title: 'Private video' } }, { snippet: { title: '첫눈 오는 밤' } }] });
+    });
+    expect(urls[0]).toContain('forHandle=%40pilsa');
+    expect(urls[1]).toContain('playlistId=UU1');
+    expect(facts).toEqual({ title: '필사하는 밤', description: '매일 밤 시를 옮겨 씁니다', recentVideos: ['윤동주 시 필사', '첫눈 오는 밤'] });
+    // Without a key, or for a place that is not a YouTube channel, nothing is read.
+    const none = channelFactsFrom({}, async () => {
+      throw new Error('should not fetch');
+    });
+    expect(await none(found({ kind: 'youtube', url: 'https://www.youtube.com/@pilsa' }))).toBeNull();
   });
 
   it('ranks Naver cafes by how many matching articles they hold', async () => {
@@ -395,6 +464,21 @@ describe('outreach routes', () => {
     const e = event('GET /admin/goals');
     (e.requestContext.authorizer.jwt.claims as Record<string, unknown>)['cognito:groups'] = '[]';
     expect(parse(await h(e)).status).toBe(403);
+  });
+});
+
+describe('outreach sender', () => {
+  it('saves who signs the drafts and turns away a bad one', async () => {
+    const { h, log } = handler();
+    expect(parse(await h(event('GET /admin/outreach-sender'))).body).toEqual({ sender: null });
+    const put = (body: unknown) => h(event('PUT /admin/outreach-sender', { body: JSON.stringify(body) }));
+    for (const bad of [{}, { name: '홍길동', role: '대표', email: 'not-an-email' }, { name: '', role: '대표', email: 'a@b.co' }]) {
+      expect(parse(await put(bad)).status).toBe(400);
+    }
+    const ok = parse(await put({ name: ' 홍길동 ', role: '대표', email: 'hello@saenggak.app' }));
+    expect(ok.body.sender).toEqual({ name: '홍길동', role: '대표', company: 'JMB Corporation', email: 'hello@saenggak.app' });
+    expect(log.at(-1)).toBe('sender 홍길동');
+    expect(parse(await h(event('GET /admin/outreach-sender'))).body.sender.name).toBe('홍길동');
   });
 });
 

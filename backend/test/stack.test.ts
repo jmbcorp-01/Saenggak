@@ -13,6 +13,20 @@ describe('SaenggakStack', () => {
     new SaenggakStack(new App(), 'Test', { env: { account: '123456789012', region: 'us-east-1' } }),
   );
 
+  it('keeps each function’s resource policy far from the 20 KB limit', () => {
+    // One statement per route outgrew the admin function's policy (PR #54's deploy),
+    // so the API reaches it through an alias with a single statement.
+    const perFunction = new Map<string, number>();
+    for (const p of Object.values(template.findResources('AWS::Lambda::Permission'))) {
+      const key = JSON.stringify(p.Properties.FunctionName);
+      perFunction.set(key, (perFunction.get(key) ?? 0) + 1);
+    }
+    expect(Math.max(...perFunction.values())).toBeLessThan(40);
+    const alias = Object.keys(template.findResources('AWS::Lambda::Alias', { Properties: { Name: 'live' } }));
+    expect(alias).toHaveLength(1);
+    expect(perFunction.get(JSON.stringify({ Ref: alias[0] }))).toBe(1);
+  });
+
   it('creates Aurora Serverless v2 with the Data API', () => {
     template.hasResourceProperties('AWS::RDS::DBCluster', {
       Engine: 'aurora-postgresql',
@@ -23,7 +37,7 @@ describe('SaenggakStack', () => {
   });
 
   it('protects every route with the Cognito JWT authorizer, except the public pages', () => {
-    template.resourceCountIs('AWS::ApiGatewayV2::Route', 95);
+    template.resourceCountIs('AWS::ApiGatewayV2::Route', 98);
     const routes = Object.values(template.findResources('AWS::ApiGatewayV2::Route'));
     const open = routes.filter((r) => r.Properties.AuthorizationType !== 'JWT').map((r) => r.Properties.RouteKey);
     expect(open.sort()).toEqual(['GET /public/app-version', 'GET /public/get', 'GET /public/i/{code}', 'GET /public/p/{id}', 'GET /public/sitemap-posts.xml']);

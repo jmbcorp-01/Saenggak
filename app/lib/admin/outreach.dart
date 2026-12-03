@@ -392,6 +392,15 @@ class _TargetsPageState extends State<TargetsPage> {
           subtitle: t('생각을 쓸 만한 사람들의 묶음과, 그들이 모이는 곳'),
           actions: [
             OutlinedButton.icon(
+              key: const Key('outreach-sender'),
+              onPressed: () => showDialog<bool>(
+                context: context,
+                builder: (_) => SenderDialog(backend: _backend),
+              ),
+              icon: const Icon(Icons.badge_outlined),
+              label: Text(t('보내는 사람')),
+            ),
+            OutlinedButton.icon(
               key: const Key('search-keys'),
               onPressed: _keys,
               icon: const Icon(Icons.key_outlined),
@@ -840,10 +849,34 @@ class _DraftDialogState extends State<_DraftDialog> {
   late final _text = TextEditingController(text: widget.place.draft);
   bool _busy = false;
 
+  /// False once we know no sender is set, so the draft would be signed only by "the team".
+  bool _hasSender = true;
+
   @override
   void initState() {
     super.initState();
+    _checkSender();
     if (widget.place.draft.isEmpty) _redraft();
+  }
+
+  Future<void> _checkSender() async {
+    try {
+      final s = await widget.backend.outreachSender();
+      if (mounted) setState(() => _hasSender = s != null);
+    } catch (_) {
+      // Only a hint; the draft works without it.
+    }
+  }
+
+  Future<void> _setSender() async {
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (_) => SenderDialog(backend: widget.backend),
+    );
+    if (saved == true && mounted) {
+      setState(() => _hasSender = true);
+      _redraft();
+    }
   }
 
   @override
@@ -891,6 +924,25 @@ class _DraftDialogState extends State<_DraftDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (!_hasSender)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        t('보내는 사람이 아직 없어서 "생각 팀" 이름으로만 서명돼요. 이름과 직함, 회신받을 이메일이 있으면 스팸으로 덜 보여요.'),
+                        style: SgText.meta,
+                      ),
+                    ),
+                    TextButton(
+                      key: const Key('draft-set-sender'),
+                      onPressed: _busy ? null : _setSender,
+                      child: Text(t('보내는 사람 정하기')),
+                    ),
+                  ],
+                ),
+              ),
             if (_busy && _text.text.isEmpty)
               const Padding(
                 padding: EdgeInsets.all(32),
@@ -1120,6 +1172,132 @@ class _PlaceFormState extends State<_PlaceForm> {
 
 /// The YouTube and Naver search keys that let "모이는 곳 찾기" find real
 /// channels and cafes. Keys go in, but only whether each is on comes back.
+/// Who signs outreach drafts. The server adds the signature and the opt-out
+/// line to every draft, so they are always exact. Pops true when saved.
+class SenderDialog extends StatefulWidget {
+  const SenderDialog({super.key, required this.backend});
+
+  final Backend backend;
+
+  @override
+  State<SenderDialog> createState() => _SenderDialogState();
+}
+
+class _SenderDialogState extends State<SenderDialog> {
+  final _name = TextEditingController();
+  final _role = TextEditingController();
+  final _company = TextEditingController(text: 'JMB Corporation');
+  final _email = TextEditingController(text: 'support@saenggak.app');
+  bool _loaded = false;
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _role.dispose();
+    _company.dispose();
+    _email.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final s = await widget.backend.outreachSender();
+      if (!mounted) return;
+      if (s != null) {
+        _name.text = s.name;
+        _role.text = s.role;
+        _company.text = s.company;
+        _email.text = s.email;
+      }
+      setState(() => (_loaded = true, _error = null));
+    } catch (e) {
+      if (mounted) setState(() => _error = failure(e));
+    }
+  }
+
+  Future<void> _save() async {
+    if (_name.text.trim().isEmpty || _role.text.trim().isEmpty || !_email.text.contains('@')) {
+      toast(context, t('이름, 직함, 이메일을 모두 넣어 주세요.'));
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await widget.backend.saveOutreachSender(
+        OutreachSender(
+          name: _name.text.trim(),
+          role: _role.text.trim(),
+          company: _company.text.trim(),
+          email: _email.text.trim(),
+        ),
+      );
+      if (!mounted) return;
+      toast(context, t('저장했어요.'));
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) {
+        toast(context, failure(e));
+        setState(() => _saving = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(t('보내는 사람')),
+    content: SizedBox(
+      width: 460,
+      child: !_loaded
+          ? LoadState(error: _error, onRetry: _load)
+          : SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    t('홍보글 끝에 이 서명과 수신 거부 안내가 그대로 붙어요. 실제 사람 이름과 회신받을 수 있는 앱 도메인 주소가 있으면 스팸으로 덜 보여요.'),
+                    style: SgText.meta,
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const Key('sender-name'),
+                    controller: _name,
+                    decoration: InputDecoration(labelText: t('이름')),
+                  ),
+                  TextField(
+                    key: const Key('sender-role'),
+                    controller: _role,
+                    decoration: InputDecoration(labelText: t('직함'), hintText: t('예: 대표')),
+                  ),
+                  TextField(
+                    key: const Key('sender-company'),
+                    controller: _company,
+                    decoration: InputDecoration(labelText: t('회사')),
+                  ),
+                  TextField(
+                    key: const Key('sender-email'),
+                    controller: _email,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: InputDecoration(labelText: t('회신받을 이메일')),
+                  ),
+                ],
+              ),
+            ),
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: Text(t('닫기'))),
+      FilledButton(key: const Key('sender-save'), onPressed: _saving || !_loaded ? null : _save, child: Text(t('저장'))),
+    ],
+  );
+}
+
 class SearchKeysDialog extends StatefulWidget {
   const SearchKeysDialog({super.key, required this.backend});
 
