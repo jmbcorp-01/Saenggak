@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -19,10 +21,30 @@ class LevelRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final level = profile.level ?? writerLevel(profile.writingDays, profile.postCount);
     final recent = recentWritingText(recentWriting(profile.lastPostAt, DateTime.now()));
-    final title = recent == null ? levelName(level) : '${levelName(level)} · $recent';
-    final detail = profile.isMe
-        ? nextLevelText(profile.writingDays, profile.postCount) ?? t('가장 높은 단계예요')
+    // On one's own profile below the top: "내 단계: 씨앗 → 새싹" with the
+    // same red segments as the guide, so it never reads as the follow card.
+    final next = profile.isMe && level < maxLevel ? levelStep(level + 1) : null;
+    final title = next != null
+        ? t('내 단계: {0} → {1}', [levelName(level), t(next.name)])
+        : recent == null
+        ? levelName(level)
+        : '${levelName(level)} · $recent';
+    final detail = next != null
+        ? [
+            t('쓴 날 {0}/{1}', [profile.writingDays.clamp(0, next.days), next.days]),
+            t('쓴 글 {0}/{1}', [profile.postCount.clamp(0, next.posts), next.posts]),
+            ?recent,
+          ].join(' · ')
+        : profile.isMe
+        ? t('가장 높은 단계예요')
         : levelDescription(level);
+    // The bar follows whichever of the two is further from done.
+    final ratio = next == null
+        ? 0.0
+        : math.min(
+            next.days == 0 ? 1.0 : profile.writingDays / next.days,
+            next.posts == 0 ? 1.0 : profile.postCount / next.posts,
+          ).clamp(0.0, 1.0);
     return Semantics(
       button: true,
       label: '${t('단계')}: $title. $detail',
@@ -47,8 +69,16 @@ class LevelRow extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
-                        const SizedBox(height: 2),
+                        Text(
+                          title,
+                          style: TextStyle(fontSize: 14, fontWeight: next != null ? FontWeight.w700 : FontWeight.w500),
+                        ),
+                        if (next != null) ...[
+                          const SizedBox(height: 8),
+                          LevelSegments(key: const Key('level-bar'), filled: (ratio * 10).floor()),
+                          const SizedBox(height: 6),
+                        ] else
+                          const SizedBox(height: 2),
                         Text(detail, style: SgText.small),
                       ],
                     ),
@@ -220,26 +250,36 @@ class LevelProgress extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 6),
-            Row(
-              children: [
-                for (var i = 0; i < 10; i++)
-                  Expanded(
-                    child: Container(
-                      height: 6,
-                      margin: EdgeInsets.only(right: i == 9 ? 0 : 4),
-                      decoration: BoxDecoration(
-                        color: i < on ? SgColors.accent : SgColors.line,
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
+            LevelSegments(filled: on),
           ],
         ),
       ),
     );
   }
+}
+
+/// Ten red segments: the level's own bar, used nowhere else.
+class LevelSegments extends StatelessWidget {
+  const LevelSegments({super.key, required this.filled});
+
+  final int filled;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      for (var i = 0; i < 10; i++)
+        Expanded(
+          child: Container(
+            height: 6,
+            margin: EdgeInsets.only(right: i == 9 ? 0 : 4),
+            decoration: BoxDecoration(
+              color: i < filled ? SgColors.accent : SgColors.line,
+              borderRadius: BorderRadius.circular(3),
+            ),
+          ),
+        ),
+    ],
+  );
 }
 
 /// Shown over the result screen when a post raised the writer level.

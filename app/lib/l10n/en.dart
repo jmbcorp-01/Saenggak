@@ -287,7 +287,7 @@ const english = <String, String>{
   '통계': "Stats",
   '팔로우': "Follow",
   '팔로우가 열려 있어요. 마음에 드는 글쓴이를 팔로우해보세요.': "Following is open. Follow writers you like.",
-  '팔로우까지 {0}일': "{0} day until you can follow|{0} days until you can follow",
+  '팔로우 열기 · {0}일 남았어요': '{0} more day to unlock following|{0} more days to unlock following',
   '팔로우는 두 사람 모두 글을 쓴 날이 10일이 되면 열려요.': "Following opens once you've both written on 10 days.",
   '팔로우하지 못했어요. 다시 시도해주세요.': "Couldn't follow. Please try again.",
   '팔로잉': "Following",
@@ -947,4 +947,8 @@ const english = <String, String>{
   '사진 지우고 기본 아바타로': 'Remove photo and use the drawn avatar',
   '프로필 사진 지우기': 'Remove profile photo',
   '기본 아바타로 돌아가요': 'Go back to the drawn avatar',
+  // The level card on one's own profile
+  '내 단계: {0} → {1}': 'My level: {0} → {1}',
+  '쓴 날 {0}/{1}': 'Days {0}/{1}',
+  '쓴 글 {0}/{1}': 'Posts {0}/{1}',
 };
