@@ -10,7 +10,7 @@ import { ClaudeCopywriter } from '../services/copywriter.js';
 import { AuroraGrowthRepository } from '../services/growthRepository.js';
 import { publishersFrom, TokenSecret } from '../services/meta.js';
 import { photoUrl, S3PhotoStore } from '../services/photos.js';
-import { findersFrom } from '../services/finders.js';
+import { channelFactsFrom, findersFrom } from '../services/finders.js';
 import { AuroraOutreachRepository } from '../services/outreachRepository.js';
 import { ClaudeStrategist } from '../services/strategist.js';
 import { isUuid, json, parseBody, safely, userId, type Event } from './http.js';
@@ -305,6 +305,7 @@ export const handler = (event: Event) =>
         outreach: new AuroraOutreachRepository(),
         strategist: new ClaudeStrategist(),
         finders: async () => findersFrom(await tokens.read()),
+        channelFacts: async (place) => channelFactsFrom(await tokens.read())(place),
         site: process.env.SITE_URL ?? '',
         videos: new AuroraVideoRepository(),
         // Only which accounts have keys; nothing is posted from here.

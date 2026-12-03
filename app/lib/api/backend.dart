@@ -197,6 +197,12 @@ abstract class Backend {
   Future<PersonaPlaces> personaPlaces(String personaId);
   Future<FindReport> findPlaces(String personaId);
 
+  /// Who signs outreach drafts, or null before it is set.
+  Future<OutreachSender?> outreachSender();
+
+  /// Throws [ApiException] `bad_request` when a field is missing or the email is not one.
+  Future<OutreachSender> saveOutreachSender(OutreachSender sender);
+
   /// Which place-search APIs have keys. The keys never come back.
   Future<SearchKeys> searchKeys();
 

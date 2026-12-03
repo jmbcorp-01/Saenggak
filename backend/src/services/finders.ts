@@ -1,6 +1,6 @@
 import type { SocialTokens } from './meta.js';
 import { usable } from './meta.js';
-import type { FoundPlace, PlaceFinder } from './outreachPorts.js';
+import type { ChannelFacts, FoundPlace, PlaceFinder } from './outreachPorts.js';
 
 /**
  * Search APIs that find real places, with real numbers, for a persona's
@@ -83,6 +83,57 @@ export class YouTubeFinder implements PlaceFinder {
   }
 }
 
+/** Which channel a YouTube url points at, as a channels API filter. */
+export function youtubeChannelFilter(url: string): Record<string, string> | null {
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return null;
+  }
+  if (!/(^|\.)youtube\.com$/.test(u.hostname)) return null;
+  const [first, second] = u.pathname.split('/').filter(Boolean);
+  if (first?.startsWith('@')) return { forHandle: decodeURIComponent(first) };
+  if (first === 'channel' && second) return { id: second };
+  return null;
+}
+
+/**
+ * What a YouTube channel is about and its newest video titles, so an outreach
+ * draft can name something real. 2 quota units.
+ */
+export async function youtubeChannelFacts(key: string, url: string, fetchFn: Fetch = fetch): Promise<ChannelFacts | null> {
+  const filter = youtubeChannelFilter(url);
+  if (!filter) return null;
+  const ch = await getJson(
+    fetchFn,
+    `https://www.googleapis.com/youtube/v3/channels?${new URLSearchParams({ part: 'snippet,contentDetails', ...filter, key })}`,
+  );
+  type Channel = {
+    snippet?: { title?: string; description?: string };
+    contentDetails?: { relatedPlaylists?: { uploads?: string } };
+  };
+  const c = ((ch.items as Channel[] | undefined) ?? [])[0];
+  if (!c?.snippet?.title) return null;
+  const uploads = c.contentDetails?.relatedPlaylists?.uploads;
+  let recentVideos: string[] = [];
+  if (uploads) {
+    const list = await getJson(
+      fetchFn,
+      `https://www.googleapis.com/youtube/v3/playlistItems?${new URLSearchParams({ part: 'snippet', playlistId: uploads, maxResults: '5', key })}`,
+    );
+    recentVideos = ((list.items as { snippet?: { title?: string } }[] | undefined) ?? [])
+      .map((i) => i.snippet?.title?.trim() ?? '')
+      .filter((t) => t && t !== 'Private video' && t !== 'Deleted video')
+      .map((t) => t.slice(0, 100));
+  }
+  return {
+    title: c.snippet.title.trim().slice(0, 100),
+    description: (c.snippet.description ?? '').trim().slice(0, 500),
+    recentVideos,
+  };
+}
+
 const stripTags = (s: string) => s.replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&amp;/g, '&').trim();
 
 /**
@@ -140,4 +191,14 @@ export function findersFrom(tokens: SocialTokens, fetchFn: Fetch = fetch): Place
     list.push(new NaverCafeFinder(tokens.naverClientId, tokens.naverClientSecret, fetchFn));
   }
   return list;
+}
+
+/** Reads a place's channel facts with whatever keys there are; null when it cannot. */
+export function channelFactsFrom(tokens: SocialTokens, fetchFn: Fetch = fetch): (place: FoundPlace) => Promise<ChannelFacts | null> {
+  return async (place) => {
+    if (place.kind === 'youtube' && usable(tokens.youtubeApiKey)) {
+      return youtubeChannelFacts(tokens.youtubeApiKey, place.url, fetchFn);
+    }
+    return null;
+  };
 }
