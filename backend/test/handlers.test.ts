@@ -46,8 +46,11 @@ function setup() {
   const stored = new Set<string>();
   const write = writeHandler({
     photoChecker: {
-      check: async (b: Uint8Array) => {
+      check: async (b: Uint8Array, opts?: { face?: boolean }) => {
         const marker = Buffer.from(b.subarray(4)).toString();
+        if (marker === 'inappropriate') return { ok: false, problem: 'inappropriate' as const };
+        // An album photo needs no face.
+        if (opts?.face === false) return { ok: true };
         return marker === 'face' ? { ok: true } : { ok: false, problem: marker as 'no_face' };
       },
     },
@@ -280,6 +283,20 @@ describe('PUT /me/photo', () => {
     const png = Buffer.from('\x89PNG....').toString('base64');
     expect(parse(await write(event('PUT /me/photo', { body: JSON.stringify({ jpeg: png }) }))).status).toBe(400);
     expect(parse(await write(event('PUT /me/photo', { body: JSON.stringify({ jpeg: jpeg('face') }) }))).status).toBe(409);
+  });
+
+  it('takes an album photo without a face, but only a camera face counts as the person', async () => {
+    const { repo, write } = setup();
+    await write(event('PUT /me', { body: profile }));
+    const album = await write(event('PUT /me/photo', { body: JSON.stringify({ jpeg: jpeg('landscape'), source: 'album' }) }));
+    expect(parse(album).status).toBe(200);
+    expect(repo.faces.has(U1)).toBe(false);
+    const bad = await write(event('PUT /me/photo', { body: JSON.stringify({ jpeg: jpeg('inappropriate'), source: 'album' }) }));
+    expect(parse(bad).body).toEqual({ error: 'photo_refused', problem: 'inappropriate' });
+    // Older apps send no source: a camera photo, checked for a face.
+    expect(parse(await write(event('PUT /me/photo', { body: JSON.stringify({ jpeg: jpeg('landscape') }) }))).status).toBe(422);
+    expect(parse(await write(event('PUT /me/photo', { body: JSON.stringify({ jpeg: jpeg('face') }) }))).status).toBe(200);
+    expect(repo.faces.has(U1)).toBe(true);
   });
 
   it('takes the photo down and its file, back to the drawn avatar, even while suspended', async () => {

@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 import 'package:saenggak/api/backend.dart';
 import 'package:saenggak/api/demo_backend.dart';
@@ -243,19 +244,29 @@ void main() {
     expect(localDateOf(DateTime(2026, 1, 5, 23, 59)), '2026-01-05');
   });
 
-  testWidgets('the photo screen only offers the camera, and says so when there is none', (tester) async {
-    final state = AppState(backend: DemoBackend());
+  testWidgets('without a camera the album still works, and the photo goes up as an album photo', (tester) async {
+    final backend = AlbumBackend();
+    final state = AppState(backend: backend);
     await state.start();
+    final jpeg = Uint8List.fromList(img.encodeJpg(img.Image(width: 64, height: 64)));
     await tester.pumpWidget(
       MaterialApp(
-        home: PhotoCaptureScreen(state: state, cameras: () async => []),
+        home: PhotoCaptureScreen(state: state, cameras: () async => [], pickFromAlbum: () async => jpeg),
       ),
     );
     await tester.pumpAndSettle();
 
     expect(find.textContaining('카메라를 찾지 못했어요'), findsOneWidget);
-    expect(find.textContaining('앨범'), findsOneWidget); // only in the explanation
+    expect(find.textContaining('추천에 조금 더'), findsOneWidget);
     expect(find.text('이 사진 쓰기'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('photo-album')));
+    await tester.pumpAndSettle();
+    expect(find.text('다시 고르기'), findsOneWidget);
+    await tester.tap(find.text('이 사진 쓰기'));
+    await tester.pumpAndSettle();
+    expect(backend.fromAlbum, isTrue);
+    expect(state.me!.photoUrl, isNotNull);
   });
 
   testWidgets('my profile has a camera button for the photo', (tester) async {
@@ -286,4 +297,15 @@ void main() {
     expect(find.text('프로필 사진을 지웠어요.'), findsOneWidget);
     expect(find.byTooltip('프로필 사진 찍기'), findsOneWidget);
   });
+}
+
+/// Remembers whether the last photo was sent as an album photo.
+class AlbumBackend extends DemoBackend {
+  bool? fromAlbum;
+
+  @override
+  Future<Profile> setPhoto(Uint8List jpeg, {bool fromAlbum = false}) {
+    this.fromAlbum = fromAlbum;
+    return super.setPhoto(jpeg, fromAlbum: fromAlbum);
+  }
 }

@@ -80,7 +80,7 @@ class DemoBackend implements Backend {
 
   /// No face check here; the photo is kept as a data URL.
   @override
-  Future<Profile> setPhoto(Uint8List jpeg) async {
+  Future<Profile> setPhoto(Uint8List jpeg, {bool fromAlbum = false}) async {
     if (jpeg.length < 3 || jpeg[0] != 0xFF || jpeg[1] != 0xD8 || jpeg[2] != 0xFF) {
       throw const ApiException(400, 'bad_image');
     }

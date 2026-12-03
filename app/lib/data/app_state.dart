@@ -483,8 +483,8 @@ class AppState extends ChangeNotifier {
   }
 
   /// Throws [ApiException] with the reason when the server turns the photo down.
-  Future<void> setPhoto(Uint8List jpeg) async {
-    me = await backend.setPhoto(jpeg);
+  Future<void> setPhoto(Uint8List jpeg, {bool fromAlbum = false}) async {
+    me = await backend.setPhoto(jpeg, fromAlbum: fromAlbum);
     _showMyProfileOnPosts();
     notifyListeners();
   }

@@ -166,6 +166,28 @@ describe.skipIf(!url)('AuroraRepository on Postgres', () => {
     expect(await repo.feed(B, { following: false, ranked: true, offset: again.length, limit: 30 })).toEqual([]);
   });
 
+  it('lifts in 추천 writers whose photo is their own camera-taken face, not an album photo', async () => {
+    // Every post equal: same score, same age, no 공감 and so no taste.
+    await client.query(`DELETE FROM empathies`);
+    await client.query(`UPDATE posts SET thought_score = 50, created_at = now() - interval '1 hour'`);
+    await client.query(`UPDATE users SET photo_key = NULL, photo_face = false`);
+    const before = await repo.feed(B, { following: false, ranked: true, limit: 30 });
+    const authors = [...new Set(before.map((p) => p.authorId))];
+    expect(authors.length).toBeGreaterThan(1);
+    const lifted = before.at(-1)!.authorId;
+    const other = authors.find((a) => a !== lifted)!;
+
+    await repo.setPhoto(other, 'photos/x/album.jpg', false);
+    await repo.setPhoto(lifted, 'photos/x/face.jpg', true);
+    const after = await repo.feed(B, { following: false, ranked: true, limit: 30 });
+    expect(after[0]!.authorId).toBe(lifted);
+    // A new album photo takes the lift away.
+    await repo.setPhoto(lifted, 'photos/x/album2.jpg', false);
+    const rows = await client.query(`SELECT photo_face FROM users WHERE id = $1`, [lifted]);
+    expect(rows.rows[0].photo_face).toBe(false);
+    await client.query(`UPDATE users SET photo_key = NULL, photo_face = false`);
+  });
+
   it('saves and lists bookmarks', async () => {
     const [post] = await repo.feed(B, { following: false, limit: 1 });
     expect(await repo.setBookmark(B, post!.id, true)).toBe(true);

@@ -187,7 +187,7 @@ export class AuroraAdminRepository extends AuroraRepository implements AdminRepo
       `WITH old AS (
          SELECT id, photo_key FROM users WHERE id = :user::uuid FOR UPDATE
        ), done AS (
-         UPDATE users u SET photo_key = NULL FROM old WHERE u.id = old.id
+         UPDATE users u SET photo_key = NULL, photo_face = false FROM old WHERE u.id = old.id
          RETURNING old.photo_key AS previous, u.id
        ), logged AS (
          INSERT INTO admin_actions (admin_id, action, target_id)

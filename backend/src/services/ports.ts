@@ -36,9 +36,12 @@ export class FilterUnavailableError extends Error {
 export type PhotoProblem = 'no_face' | 'many_faces' | 'unclear' | 'inappropriate';
 export type PhotoVerdict = { ok: true } | { ok: false; problem: PhotoProblem };
 
-/** Checks that a photo shows one real, clear human face and nothing inappropriate. */
+/**
+ * Checks a photo for anything inappropriate and, for a camera photo of the
+ * person ([face]), that it shows one real, clear human face.
+ */
 export interface PhotoChecker {
-  check(jpeg: Uint8Array): Promise<PhotoVerdict>;
+  check(jpeg: Uint8Array, opts?: { face?: boolean }): Promise<PhotoVerdict>;
 }
 
 export interface PhotoStore {
@@ -234,8 +237,11 @@ export interface Repository {
   isSuspended(userId: string): Promise<boolean>;
 
   /** Sets the profile photo and returns the key of the one it replaced. */
-  /** Sets the photo, or with null goes back to the drawn avatar. Null when there is no profile. */
-  setPhoto(userId: string, photoKey: string | null): Promise<{ previous: string | null } | null>;
+  /**
+   * Sets the photo, or with null goes back to the drawn avatar. [face] marks
+   * a checked camera photo of the person. Null when there is no profile.
+   */
+  setPhoto(userId: string, photoKey: string | null, face?: boolean): Promise<{ previous: string | null } | null>;
 
   /** Creates or updates the signed-in user's profile. */
   saveProfile(userId: string, input: ProfileInput): Promise<'ok' | 'handle_taken'>;

@@ -32,7 +32,9 @@ abstract class Backend {
   /// Sets the profile photo from a JPEG taken with the camera. Throws
   /// [ApiException] whose code is the reason when the photo is turned down:
   /// `no_face`, `many_faces`, `unclear`, `inappropriate` or `bad_image`.
-  Future<Profile> setPhoto(Uint8List jpeg);
+  /// [fromAlbum] for a photo picked from the library: it needs no face, but
+  /// only a camera photo of one clear face counts as the person's face.
+  Future<Profile> setPhoto(Uint8List jpeg, {bool fromAlbum = false});
 
   /// Takes the reader's own photo down, back to the drawn avatar.
   Future<Profile> removeMyPhoto();

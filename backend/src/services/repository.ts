@@ -86,6 +86,9 @@ function feedPost(r: Record<string, unknown>): FeedPost {
 }
 
 /** Aurora PostgreSQL through the RDS Data API (no connection pool in Lambda). */
+/** How much more a writer whose photo is their own camera-taken face weighs in 추천. */
+export const FACE_PHOTO_LIFT = 1.15;
+
 export class AuroraRepository implements Repository {
   constructor(
     private readonly resourceArn = process.env.DB_CLUSTER_ARN!,
@@ -298,9 +301,11 @@ export class AuroraRepository implements Repository {
 
   /**
    * The 추천 order. Each post of the last 30 days gets
-   *   (0.5 + thought score) x (1 + ln(1 + 공감)) / (hours + 2)^1.2 x (1 + 0.5 x taste)
+   *   (0.5 + thought score) x (1 + ln(1 + 공감)) / (hours + 2)^1.2 x (1 + 0.5 x taste) x face
    * where taste is how close the post is in meaning to what the reader gave
-   * 공감 to in the last 30 days. A post without a score counts as 50.
+   * 공감 to in the last 30 days, and face is FACE_PHOTO_LIFT when the writer's
+   * photo is their own face taken with the camera, else 1. A post without a
+   * score counts as 50.
    */
   private async rankedFeed(viewerId: string, opts: FeedOptions): Promise<FeedPost[]> {
     const rows = await this.query(
@@ -317,6 +322,7 @@ export class AuroraRepository implements Repository {
          * (1 + ln(1 + (SELECT count(*) FROM empathies e WHERE e.post_id = p.id)))
          / power(extract(epoch FROM now() - p.created_at) / 3600 + 2, 1.2)
          * (1 + 0.5 * greatest(0, 1 - coalesce(p.embedding <=> taste.c, 1)))
+         * (CASE WHEN u.photo_face THEN ${FACE_PHOTO_LIFT} ELSE 1 END)
          DESC,
          p.created_at DESC
        LIMIT :limit OFFSET :offset`,
@@ -584,13 +590,13 @@ export class AuroraRepository implements Repository {
     return Boolean(rows[0]?.s);
   }
 
-  async setPhoto(userId: string, photoKey: string | null): Promise<{ previous: string | null } | null> {
+  async setPhoto(userId: string, photoKey: string | null, face = false): Promise<{ previous: string | null } | null> {
     const rows = await this.query(
-      `UPDATE users u SET photo_key = :k
+      `UPDATE users u SET photo_key = :k, photo_face = :f
        FROM (SELECT id, photo_key FROM users WHERE id = :u::uuid FOR UPDATE) old
        WHERE u.id = old.id
        RETURNING old.photo_key AS previous`,
-      { u: userId, k: photoKey },
+      { u: userId, k: photoKey, f: photoKey !== null && face },
     );
     if (rows.length === 0) return null;
     return { previous: (rows[0]!.previous as string | null) ?? null };

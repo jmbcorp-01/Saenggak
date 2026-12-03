@@ -16,7 +16,7 @@ import { isUuid, json, parseBody, safely, userId, validTimeZone, type Event } fr
  *   POST  /posts       { text, session }
  *   PATCH /posts/{id}  { text, session }
  *   PUT   /me          { handle, displayName, bio, locale, timeZone }
- *   PUT   /me/photo    { jpeg: base64 }  one clear human face, taken with the camera
+ *   PUT   /me/photo    { jpeg: base64, source?: 'camera' | 'album' }  a camera photo must be one clear face
  *   DELETE /me/photo   back to the drawn avatar (no filter; here beside its PUT)
  * Posts run the full check: length, hand typing, content filter. The writer's
  * day comes from their profile's time zone; a localDate sent by older apps is ignored.
@@ -120,7 +120,8 @@ async function myProfile(repo: PublishDeps['repo'], me: string) {
 
 async function putPhoto(deps: WriteDeps, event: Event) {
   const me = userId(event);
-  const result = await savePhoto(deps, me, parseBody(event)?.jpeg);
+  const body = parseBody(event);
+  const result = await savePhoto(deps, me, body?.jpeg, body?.source === 'album' ? 'album' : 'camera');
   switch (result.kind) {
     case 'bad_image':
       return json(400, { error: 'bad_image' });
