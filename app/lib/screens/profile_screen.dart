@@ -7,6 +7,7 @@ import '../models/post.dart';
 import '../models/profile.dart';
 import '../core/nav.dart';
 import '../theme/tokens.dart';
+import '../widgets/reading_focus.dart';
 import '../widgets/follow_reserve_ui.dart';
 import '../widgets/post_actions.dart';
 import '../widgets/post_tile.dart';
@@ -189,188 +190,196 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   [...widget.state.feed, ...widget.state.following].where((f) => f.id == p.id).firstOrNull ?? p,
               ];
         final received = shown.fold<int>(0, (s, p) => s + p.empathyCount);
-        return ListView(
-          padding: EdgeInsets.zero,
-          children: [
-            // Band, photo overlapping its lower edge, and the action button.
-            SizedBox(
-              height: 104 + 60,
-              child: Stack(
-                children: [
-                  Container(
-                    height: 104,
-                    decoration: BoxDecoration(color: SgColors.band),
-                    alignment: Alignment.topRight,
-                    clipBehavior: Clip.hardEdge,
-                    child: SymbolMark(
-                      size: 150,
-                      strokeColor: SgColors.bandMark,
-                      dotColor: SgColors.bandMark,
-                      semanticLabel: null,
-                    ),
-                  ),
-                  Positioned(
-                    left: 16,
-                    top: 104 - 44,
-                    child: Container(
-                      decoration: BoxDecoration(shape: BoxShape.circle, color: SgColors.surface),
-                      padding: const EdgeInsets.all(4),
-                      child: Avatar(
-                        seed: profile.id,
-                        level: profile.level,
-                        lastPostAt: profile.lastPostAt,
-                        size: 80,
-                        label: t('{0} 프로필 사진', [profile.displayName]),
-                        photoUrl: profile.photoUrl,
+        // The post under the reader's eye line comes forward as the list moves.
+        return ReadingFocusScope(
+          child: ListView(
+            padding: EdgeInsets.zero,
+            children: [
+              // Band, photo overlapping its lower edge, and the action button.
+              SizedBox(
+                height: 104 + 60,
+                child: Stack(
+                  children: [
+                    Container(
+                      height: 104,
+                      decoration: BoxDecoration(color: SgColors.band),
+                      alignment: Alignment.topRight,
+                      clipBehavior: Clip.hardEdge,
+                      child: SymbolMark(
+                        size: 150,
+                        strokeColor: SgColors.bandMark,
+                        dotColor: SgColors.bandMark,
+                        semanticLabel: null,
                       ),
                     ),
-                  ),
-                  if (_isMe)
                     Positioned(
-                      left: 16 + 88 - 34,
-                      top: 104 + 44 - 30,
-                      child: Material(
-                        color: SgColors.ink,
-                        shape: CircleBorder(side: BorderSide(color: SgColors.surface, width: 2)),
-                        child: IconButton(
-                          key: const Key('photo-button'),
-                          onPressed: _photoButton,
-                          tooltip: profile.photoUrl == null ? t('프로필 사진 찍기') : t('프로필 사진 다시 찍기'),
-                          icon: Icon(Icons.photo_camera_outlined, size: 18, color: SgColors.onInk),
-                          constraints: const BoxConstraints.tightFor(width: 44, height: 44),
-                          padding: EdgeInsets.zero,
+                      left: 16,
+                      top: 104 - 44,
+                      child: Container(
+                        decoration: BoxDecoration(shape: BoxShape.circle, color: SgColors.surface),
+                        padding: const EdgeInsets.all(4),
+                        child: Avatar(
+                          seed: profile.id,
+                          level: profile.level,
+                          lastPostAt: profile.lastPostAt,
+                          size: 80,
+                          label: t('{0} 프로필 사진', [profile.displayName]),
+                          photoUrl: profile.photoUrl,
                         ),
                       ),
                     ),
-                  if (_isMe)
+                    if (_isMe)
+                      Positioned(
+                        left: 16 + 88 - 34,
+                        top: 104 + 44 - 30,
+                        child: Material(
+                          color: SgColors.ink,
+                          shape: CircleBorder(side: BorderSide(color: SgColors.surface, width: 2)),
+                          child: IconButton(
+                            key: const Key('photo-button'),
+                            onPressed: _photoButton,
+                            tooltip: profile.photoUrl == null ? t('프로필 사진 찍기') : t('프로필 사진 다시 찍기'),
+                            icon: Icon(Icons.photo_camera_outlined, size: 18, color: SgColors.onInk),
+                            constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+                            padding: EdgeInsets.zero,
+                          ),
+                        ),
+                      ),
+                    if (_isMe)
+                      Positioned(
+                        right: 4,
+                        top: 4,
+                        child: IconButton(
+                          tooltip: t('설정'),
+                          icon: Icon(Icons.settings_outlined, color: SgColors.ink),
+                          onPressed: () => pushPage<void>(context, (_) => SettingsScreen(state: widget.state)),
+                        ),
+                      ),
                     Positioned(
-                      right: 4,
-                      top: 4,
-                      child: IconButton(
-                        tooltip: t('설정'),
-                        icon: Icon(Icons.settings_outlined, color: SgColors.ink),
-                        onPressed: () => pushPage<void>(context, (_) => SettingsScreen(state: widget.state)),
+                      right: 16,
+                      top: 104 + 6,
+                      child: _isMe
+                          ? OutlinedButton(
+                              onPressed: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (context) => ProfileSetupScreen(
+                                    state: widget.state,
+                                    onDone: () => Navigator.of(context).pop(),
+                                  ),
+                                ),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: SgColors.ink,
+                                side: BorderSide(color: SgColors.outline),
+                                minimumSize: const Size(0, 40),
+                                textStyle: SgText.label(size: 14),
+                              ),
+                              child: Text(t('프로필 수정')),
+                            )
+                          : Row(
+                              children: [
+                                // Alerts for new posts, only for people the reader follows. Off by default.
+                                if (profile.followedByMe && !profile.blockedByMe)
+                                  IconButton(
+                                    key: const Key('post-alerts'),
+                                    tooltip: profile.alertsOn ? t('새 생각 알림 끄기') : t('새 생각 알림 받기'),
+                                    isSelected: profile.alertsOn,
+                                    onPressed: () => _toggleAlerts(profile),
+                                    icon: Icon(SgIcons.bell, color: SgColors.ink),
+                                    selectedIcon: Icon(Icons.notifications_active_rounded, color: SgColors.accent),
+                                    style: IconButton.styleFrom(
+                                      side: BorderSide(color: SgColors.outline),
+                                      minimumSize: const Size(40, 40),
+                                    ),
+                                  ),
+                                if (profile.followedByMe && !profile.blockedByMe) const SizedBox(width: SgSpace.sm),
+                                if (!profile.blockedByMe)
+                                  FollowButton(
+                                    profile: profile,
+                                    me: widget.state.me,
+                                    busy: _busy,
+                                    onPressed: () => _toggleFollow(profile),
+                                  ),
+                                PopupMenuButton<String>(
+                                  tooltip: t('더보기'),
+                                  icon: const Icon(Icons.more_horiz),
+                                  onSelected: (v) => v == 'report'
+                                      ? reportFlow(context, widget.state, userId: profile.id, handle: profile.handle)
+                                      : _toggleBlock(profile),
+                                  itemBuilder: (_) => [
+                                    PopupMenuItem(value: 'report', child: Text(t('신고'))),
+                                    PopupMenuItem(
+                                      value: 'block',
+                                      child: Text(profile.blockedByMe ? t('차단 풀기') : t('차단')),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(profile.displayName, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                    Text('@${profile.handle}', style: SgText.meta),
+                    if (profile.bio.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Text(profile.bio, style: const TextStyle(fontSize: 15, height: 1.5)),
+                    ],
+                    const SizedBox(height: 10),
+                    // Follow counts mean nothing until follow is open, so they are left out.
+                    Text.rich(
+                      TextSpan(
+                        style: SgText.small,
+                        children: [
+                          if (profile.followUnlocked) ...[
+                            _count('${profile.following}'),
+                            TextSpan(text: t(' 팔로잉    ')),
+                            _count('${profile.followers}'),
+                            TextSpan(text: t(' 팔로워    ')),
+                          ],
+                          _count('$received'),
+                          TextSpan(text: t(' 받은 공감')),
+                        ],
                       ),
                     ),
-                  Positioned(
-                    right: 16,
-                    top: 104 + 6,
-                    child: _isMe
-                        ? OutlinedButton(
-                            onPressed: () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (context) =>
-                                    ProfileSetupScreen(state: widget.state, onDone: () => Navigator.of(context).pop()),
-                              ),
-                            ),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: SgColors.ink,
-                              side: BorderSide(color: SgColors.outline),
-                              minimumSize: const Size(0, 40),
-                              textStyle: SgText.label(size: 14),
-                            ),
-                            child: Text(t('프로필 수정')),
-                          )
-                        : Row(
-                            children: [
-                              // Alerts for new posts, only for people the reader follows. Off by default.
-                              if (profile.followedByMe && !profile.blockedByMe)
-                                IconButton(
-                                  key: const Key('post-alerts'),
-                                  tooltip: profile.alertsOn ? t('새 생각 알림 끄기') : t('새 생각 알림 받기'),
-                                  isSelected: profile.alertsOn,
-                                  onPressed: () => _toggleAlerts(profile),
-                                  icon: Icon(SgIcons.bell, color: SgColors.ink),
-                                  selectedIcon: Icon(Icons.notifications_active_rounded, color: SgColors.accent),
-                                  style: IconButton.styleFrom(
-                                    side: BorderSide(color: SgColors.outline),
-                                    minimumSize: const Size(40, 40),
-                                  ),
-                                ),
-                              if (profile.followedByMe && !profile.blockedByMe) const SizedBox(width: SgSpace.sm),
-                              if (!profile.blockedByMe)
-                                FollowButton(
-                                  profile: profile,
-                                  me: widget.state.me,
-                                  busy: _busy,
-                                  onPressed: () => _toggleFollow(profile),
-                                ),
-                              PopupMenuButton<String>(
-                                tooltip: t('더보기'),
-                                icon: const Icon(Icons.more_horiz),
-                                onSelected: (v) => v == 'report'
-                                    ? reportFlow(context, widget.state, userId: profile.id, handle: profile.handle)
-                                    : _toggleBlock(profile),
-                                itemBuilder: (_) => [
-                                  PopupMenuItem(value: 'report', child: Text(t('신고'))),
-                                  PopupMenuItem(
-                                    value: 'block',
-                                    child: Text(profile.blockedByMe ? t('차단 풀기') : t('차단')),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(profile.displayName, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-                  Text('@${profile.handle}', style: SgText.meta),
-                  if (profile.bio.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    Text(profile.bio, style: const TextStyle(fontSize: 15, height: 1.5)),
+                    if (_isMe && !profile.followUnlocked) ...[
+                      const SizedBox(height: 14),
+                      FollowProgress(
+                        days: profile.writingDays,
+                        total: profile.daysToFollow,
+                        waiting: profile.waitingCount,
+                      ),
+                    ],
+                    // Under the follow card, kept apart from it: follow counts
+                    // writing days only, levels count days and posts together.
+                    const SizedBox(height: 10),
+                    LevelRow(profile: profile, onTap: () => showLevelGuide(context, profile)),
+                    if (!_isMe &&
+                        !profile.blockedByMe &&
+                        !profile.followedByMe &&
+                        !profile.canFollowWith(widget.state.me)) ...[
+                      const SizedBox(height: 12),
+                      FollowWhy(profile: profile, me: widget.state.me),
+                    ],
                   ],
-                  const SizedBox(height: 10),
-                  // Follow counts mean nothing until follow is open, so they are left out.
-                  Text.rich(
-                    TextSpan(
-                      style: SgText.small,
-                      children: [
-                        if (profile.followUnlocked) ...[
-                          _count('${profile.following}'),
-                          TextSpan(text: t(' 팔로잉    ')),
-                          _count('${profile.followers}'),
-                          TextSpan(text: t(' 팔로워    ')),
-                        ],
-                        _count('$received'),
-                        TextSpan(text: t(' 받은 공감')),
-                      ],
-                    ),
-                  ),
-                  if (_isMe && !profile.followUnlocked) ...[
-                    const SizedBox(height: 14),
-                    FollowProgress(
-                      days: profile.writingDays,
-                      total: profile.daysToFollow,
-                      waiting: profile.waitingCount,
-                    ),
-                  ],
-                  // Under the follow card, kept apart from it: follow counts
-                  // writing days only, levels count days and posts together.
-                  const SizedBox(height: 10),
-                  LevelRow(profile: profile, onTap: () => showLevelGuide(context, profile)),
-                  if (!_isMe && !profile.blockedByMe && !profile.followedByMe && !profile.canFollowWith(widget.state.me)) ...[
-                    const SizedBox(height: 12),
-                    FollowWhy(profile: profile, me: widget.state.me),
-                  ],
-                ],
+                ),
               ),
-            ),
-            const Divider(height: 1),
-            if (shown.isEmpty)
-              Padding(
-                padding: EdgeInsets.all(32),
-                child: Text(t('아직 쓴 글이 없어요.'), textAlign: TextAlign.center, style: SgText.small),
-              ),
-            for (final p in shown)
-              ConnectedPostTile(key: ValueKey(p.id), state: widget.state, post: p, openAuthor: false),
-          ],
+              const Divider(height: 1),
+              if (shown.isEmpty)
+                Padding(
+                  padding: EdgeInsets.all(32),
+                  child: Text(t('아직 쓴 글이 없어요.'), textAlign: TextAlign.center, style: SgText.small),
+                ),
+              for (final p in shown)
+                ConnectedPostTile(key: ValueKey(p.id), state: widget.state, post: p, openAuthor: false),
+            ],
+          ),
         );
       },
     );

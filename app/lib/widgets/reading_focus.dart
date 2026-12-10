@@ -60,11 +60,11 @@ class _ReadingFocusState extends State<ReadingFocus> {
     final position = active ? Scrollable.maybeOf(context)?.position : null;
     _active = active && position != null;
     if (position != _position) {
-      _position?.removeListener(_measure);
-      _position = position?..addListener(_measure);
+      _position?.removeListener(_scheduleMeasure);
+      _position = position?..addListener(_scheduleMeasure);
     }
     if (_active) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+      _scheduleMeasure();
     } else {
       _focus.value = 1;
     }
@@ -72,9 +72,22 @@ class _ReadingFocusState extends State<ReadingFocus> {
 
   @override
   void dispose() {
-    _position?.removeListener(_measure);
+    _position?.removeListener(_scheduleMeasure);
     _focus.dispose();
     super.dispose();
+  }
+
+  bool _measureScheduled = false;
+
+  /// The list moves before it is laid out again, so the text is measured
+  /// once the new frame's layout is done.
+  void _scheduleMeasure() {
+    if (_measureScheduled) return;
+    _measureScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _measureScheduled = false;
+      _measure();
+    });
   }
 
   void _measure() {

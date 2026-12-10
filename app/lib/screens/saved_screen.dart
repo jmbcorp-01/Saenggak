@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/app_state.dart';
 import '../l10n/l10n.dart';
 import '../theme/tokens.dart';
+import '../widgets/reading_focus.dart';
 import '../widgets/post_actions.dart';
 
 /// Posts the reader saved to read again, newest saved first.
@@ -55,8 +56,10 @@ class _SavedScreenState extends State<SavedScreen> {
                       ),
                     ],
                   )
-                : ListView(
-                    children: [for (final post in state.saved) ConnectedPostTile(state: state, post: post)],
+                : ReadingFocusScope(
+                    child: ListView(
+                      children: [for (final post in state.saved) ConnectedPostTile(state: state, post: post)],
+                    ),
                   ),
           );
         },
