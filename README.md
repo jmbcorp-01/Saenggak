@@ -30,6 +30,9 @@ photos except a profile picture. Web, iOS and Android from one Flutter app.
 - **Human check.** Before posting, the session is checked for too few changes
   for the length, speed above 15 characters a second, and key gaps too even to
   be a person. The server will repeat this check.
+- **퍼가기 (quote).** No comments; readers pass a post on with one typed line
+  that becomes their own post. Counts are seen only by the writer. See
+  [QUOTES.md](QUOTES.md) for the full policy and how it lifts 추천.
 
 ## Run
 

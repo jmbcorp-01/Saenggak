@@ -355,6 +355,7 @@ export class SaenggakStack extends Stack {
       ['/posts/{id}/empathy', M.POST, apiIntegration],
       ['/feed', M.GET, apiIntegration],
       ['/posts/{id}', M.GET, apiIntegration],
+      ['/posts/{id}/quotes', M.GET, apiIntegration],
       ['/posts/{id}/bookmark', M.PUT, apiIntegration],
       ['/posts/{id}/bookmark', M.DELETE, apiIntegration],
       ['/bookmarks', M.GET, apiIntegration],

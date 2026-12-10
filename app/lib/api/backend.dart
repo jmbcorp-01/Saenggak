@@ -97,6 +97,13 @@ abstract class Backend {
 
   Future<void> delete(String postId);
 
+  /// 퍼가기: one hand-typed line on [postId], kept as the reader's own post.
+  /// Null when it was saved; otherwise why not.
+  Future<Rejected?> quote(String postId, {required String text, required TypingSession session});
+
+  /// The 퍼가기 lines written on [postId], newest first.
+  Future<FeedPage> quotes(String postId, {required String lang, String? before});
+
   /// One post, for a shared link. Throws [ApiException] 404 when it is gone.
   Future<Post> post(String postId, {required String lang});
 

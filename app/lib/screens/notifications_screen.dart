@@ -42,6 +42,7 @@ class NotificationsScreen extends StatelessWidget {
                     final what = switch (n.kind) {
                       'follow' => t('님이 나를 팔로우해요.'),
                       'post' => t('님이 새 생각을 남겼어요.'),
+                      'quote' => t('님이 내 생각에 한 줄을 덧붙여 퍼갔어요.'),
                       _ => t('님이 내 생각에 공감했어요.'),
                     };
                     return ListTile(
@@ -59,8 +60,8 @@ class NotificationsScreen extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      // A new post opens the post itself; the rest open the person.
-                      onTap: () => n.kind == 'post' && n.postId != null
+                      // A new post or a 퍼가기 line opens the post itself; the rest open the person.
+                      onTap: () => (n.kind == 'post' || n.kind == 'quote') && n.postId != null
                           ? pushPage<void>(context, (_) => PostScreen(state: state, postId: n.postId!))
                           : pushPage<void>(context, (_) => ProfilePage(state: state, userId: n.actorId)),
                     );

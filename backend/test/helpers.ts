@@ -95,9 +95,31 @@ export class MemoryRepo implements Repository {
   }
 
   async insertPost(p: NewPost) {
+    if (
+      p.quoteOf &&
+      p.status === 'published' &&
+      this.posts.some((x) => x.quoteOf === p.quoteOf && x.authorId === p.authorId && x.status === 'published')
+    ) {
+      throw new Error('duplicate key value violates unique constraint "posts_quote_once_idx"');
+    }
     const id = `00000000-0000-4000-8000-${String(this.posts.length + 1).padStart(12, '0')}`;
     this.posts.push({ ...p, id });
     return id;
+  }
+  async quoteTarget(viewerId: string, postId: string) {
+    const p = this.posts.find((x) => x.id === postId && x.status === 'published');
+    if (!p) return null;
+    return {
+      authorId: p.authorId,
+      body: p.body,
+      kind: p.quoteOf ? ('quote' as const) : ('post' as const),
+      quotedByMe: this.posts.some((x) => x.quoteOf === postId && x.authorId === viewerId && x.status === 'published'),
+    };
+  }
+  quoteCalls: { postId: string; before?: string }[] = [];
+  async quotes(_v: string, postId: string, opts: { before?: string; limit: number }) {
+    this.quoteCalls.push({ postId, before: opts.before });
+    return this.feedPosts.filter((p) => p.quoteOf?.id === postId);
   }
   async countSimilarAuthors() {
     return this.similarAuthors;
@@ -110,10 +132,10 @@ export class MemoryRepo implements Repository {
     });
   }
   async writingDays(a: string) {
-    return new Set(this.posts.filter((p) => p.authorId === a && p.status === 'published').map((p) => p.localDate)).size;
+    return new Set(this.posts.filter((p) => p.authorId === a && p.status === 'published' && !p.quoteOf).map((p) => p.localDate)).size;
   }
   async writerStats(a: string, exclude?: string) {
-    const mine = this.posts.filter((p) => p.authorId === a && p.status === 'published' && p.id !== exclude);
+    const mine = this.posts.filter((p) => p.authorId === a && p.status === 'published' && !p.quoteOf && p.id !== exclude);
     return { writingDays: new Set(mine.map((p) => p.localDate)).size, posts: mine.length };
   }
   async recentBlocks(a: string) {
@@ -130,7 +152,7 @@ export class MemoryRepo implements Repository {
     const p = this.posts.find((x) => x.id === postId);
     if (!p) return null;
     const empathyCount = [...this.empathies].filter((e) => e.startsWith(`${postId}:`)).length;
-    return { authorId: p.authorId, body: p.body, status: p.status, empathyCount };
+    return { authorId: p.authorId, body: p.body, status: p.status, empathyCount, kind: p.quoteOf ? ('quote' as const) : ('post' as const) };
   }
   async updatePost(postId: string, authorId: string, u: PostUpdate) {
     const p = this.posts.find((x) => x.id === postId && x.authorId === authorId && x.status === 'published');

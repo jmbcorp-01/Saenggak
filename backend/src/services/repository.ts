@@ -13,6 +13,9 @@ import type {
   PostState,
   PostUpdate,
   Profile,
+  QuotedPost,
+  QuoteTarget,
+  Quoter,
   ProfileInput,
   Repository,
   ThoughtScores,
@@ -21,6 +24,13 @@ import type {
 } from './ports.js';
 import { LOW_THOUGHT_SCORE } from '../rules/thoughtScore.js';
 import { writerLevel } from '../rules/writerLevel.js';
+import {
+  QUOTE_HALF_LIFE_HOURS,
+  QUOTE_LIFT_WEIGHT,
+  QUOTE_MUTUAL_FACTOR,
+  QUOTE_REPEAT_FACTOR,
+  QUOTE_REPEAT_WINDOW_DAYS,
+} from '../rules/quote.js';
 import type { ActionKind, Activity } from '../rules/risk.js';
 
 type Param = string | number | boolean | null;
@@ -48,7 +58,41 @@ const FEED_COLUMNS = `p.id::text, p.author_id::text, u.handle, u.display_name, u
        EXISTS (SELECT 1 FROM empathies e WHERE e.post_id = p.id AND e.user_id = :v::uuid) AS mine,
        EXISTS (SELECT 1 FROM bookmarks s WHERE s.post_id = p.id AND s.user_id = :v::uuid) AS saved,
        (p.author_id = :v::uuid AND p.share_excluded) AS share_excluded,
-       ws.days AS author_days, ws.posts AS author_posts, ws.last_post_at::text AS author_last_post_at`;
+       ws.days AS author_days, ws.posts AS author_posts, ws.last_post_at::text AS author_last_post_at,
+       p.kind, qo.o_id, qo.o_author_id, qo.o_handle, qo.o_name, qo.o_photo_key, qo.o_body, qo.o_lang, qo.o_created_at,
+       qb.quoted_by,
+       EXISTS (SELECT 1 FROM posts mq WHERE mq.quote_of = p.id AND mq.author_id = :v::uuid
+               AND mq.kind = 'quote' AND mq.status = 'published') AS quoted_by_me,
+       CASE WHEN p.author_id = :v::uuid THEN
+         (SELECT count(*) FROM posts cq WHERE cq.quote_of = p.id AND cq.kind = 'quote' AND cq.status = 'published') END AS quote_count,
+       CASE WHEN p.author_id = :v::uuid THEN
+         (SELECT count(*) FROM posts cq WHERE cq.quote_of = p.id AND cq.kind = 'quote' AND cq.status = 'published'
+            AND cq.created_at > now() - interval '1 day') END AS quotes_last_day`;
+
+/** No block either way between the viewer :v and the person [who]. */
+const notBlockedWith = (who: string) => `NOT EXISTS (SELECT 1 FROM blocks b
+         WHERE (b.blocker_id = :v::uuid AND b.blocked_id = ${who}) OR (b.blocker_id = ${who} AND b.blocked_id = :v::uuid))`;
+
+/**
+ * For FEED_COLUMNS: the post a 퍼가기 line carries, as qo (empty when it is
+ * gone or hidden from the viewer), and up to three people who quoted the
+ * post, as qb, people the viewer follows first. Goes after AUTHOR_STATS.
+ */
+const QUOTE_JOINS = `LEFT JOIN LATERAL (
+         SELECT o.id::text AS o_id, o.author_id::text AS o_author_id, ou.handle AS o_handle, ou.display_name AS o_name,
+                ou.photo_key AS o_photo_key, o.body AS o_body, o.lang AS o_lang, o.created_at::text AS o_created_at
+         FROM posts o JOIN users ou ON ou.id = o.author_id
+         WHERE o.id = p.quote_of AND o.status = 'published' AND ou.suspended_at IS NULL AND ${notBlockedWith('o.author_id')}) qo ON true
+       LEFT JOIN LATERAL (
+         SELECT json_agg(json_build_object('id', x.author_id, 'handle', x.handle, 'name', x.display_name, 'photoKey', x.photo_key))::text AS quoted_by
+         FROM (
+           SELECT q.author_id::text AS author_id, qu.handle, qu.display_name, qu.photo_key
+           FROM posts q JOIN users qu ON qu.id = q.author_id
+           WHERE q.quote_of = p.id AND q.kind = 'quote' AND q.status = 'published' AND qu.suspended_at IS NULL
+             AND ${notBlockedWith('q.author_id')}
+           ORDER BY EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = :v::uuid AND f.followee_id = q.author_id) DESC,
+                    q.created_at DESC
+           LIMIT 3) x) qb ON true`;
 
 /**
  * The author's writing days, published posts and last post as ws, for the
@@ -56,14 +100,40 @@ const FEED_COLUMNS = `p.id::text, p.author_id::text, u.handle, u.display_name, u
  */
 const AUTHOR_STATS = `LEFT JOIN LATERAL (
          SELECT count(DISTINCT q.local_date) AS days, count(*) AS posts, max(q.created_at) AS last_post_at
-         FROM posts q WHERE q.author_id = p.author_id AND q.status = 'published') ws ON true`;
+         FROM posts q WHERE q.author_id = p.author_id AND q.status = 'published' AND q.kind = 'post') ws ON true
+       ${QUOTE_JOINS}`;
 
 /** Published, by someone not suspended, and no block either way with the viewer :v. */
 const VISIBLE = `p.status = 'published' AND u.suspended_at IS NULL
          AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = :v::uuid AND b.blocked_id = p.author_id)
                                                  OR (b.blocker_id = p.author_id AND b.blocked_id = :v::uuid))`;
 
+function quotedPost(r: Record<string, unknown>): QuotedPost | null {
+  if (r.o_id === null || r.o_id === undefined) return null;
+  return {
+    id: r.o_id as string,
+    authorId: r.o_author_id as string,
+    authorHandle: r.o_handle as string,
+    authorName: r.o_name as string,
+    photoKey: (r.o_photo_key as string | null) ?? null,
+    body: r.o_body as string,
+    lang: r.o_lang as string,
+    createdAt: r.o_created_at as string,
+  };
+}
+
+function quoters(raw: unknown): Quoter[] {
+  if (typeof raw !== 'string') return [];
+  try {
+    const list = JSON.parse(raw) as Quoter[];
+    return Array.isArray(list) ? list.map((q) => ({ id: q.id, handle: q.handle, name: q.name, photoKey: q.photoKey ?? null })) : [];
+  } catch {
+    return [];
+  }
+}
+
 function feedPost(r: Record<string, unknown>): FeedPost {
+  const by = quoters(r.quoted_by);
   return {
     id: r.id as string,
     authorId: r.author_id as string,
@@ -82,6 +152,12 @@ function feedPost(r: Record<string, unknown>): FeedPost {
     ...(r.share_excluded ? { shareExcluded: true } : {}),
     authorLevel: writerLevel(Number(r.author_days ?? 0), Number(r.author_posts ?? 0)),
     authorLastPostAt: (r.author_last_post_at as string | null) ?? null,
+    ...(r.kind === 'quote' ? { kind: 'quote' as const, quoteOf: quotedPost(r) } : {}),
+    ...(by.length > 0 ? { quotedBy: by } : {}),
+    ...(r.quoted_by_me ? { quotedByMe: true } : {}),
+    ...(r.quote_count !== null && r.quote_count !== undefined
+      ? { quoteCount: Number(r.quote_count), quotesLastDay: Number(r.quotes_last_day ?? 0) }
+      : {}),
   };
 }
 
@@ -118,9 +194,10 @@ export class AuroraRepository implements Repository {
     // One statement, so a post never exists without its typing session.
     const rows = await this.query(
       `WITH post AS (
-         INSERT INTO posts (author_id, body, lang, typing_ms, local_date, status, blocked_reason, embedding)
+         INSERT INTO posts (author_id, body, lang, typing_ms, local_date, status, blocked_reason, embedding, kind, quote_of)
          VALUES (:author::uuid, :body, :lang, :typing, :day::date, :status, :reason,
-                 CAST(CAST(:emb AS text) AS vector))
+                 CAST(CAST(:emb AS text) AS vector),
+                 CASE WHEN CAST(:quote AS text) IS NULL THEN 'post' ELSE 'quote' END, CAST(:quote AS uuid))
          RETURNING id
        ), s AS (
          INSERT INTO typing_sessions (post_id, session, issues)
@@ -138,6 +215,7 @@ export class AuroraRepository implements Repository {
         emb: p.embedding ? JSON.stringify(p.embedding) : null,
         session: JSON.stringify(p.session),
         issues: p.issues.join(','),
+        quote: p.quoteOf ?? null,
       },
     );
     return rows[0]?.id as string;
@@ -197,7 +275,7 @@ export class AuroraRepository implements Repository {
 
   async hasPublished(n: number): Promise<boolean> {
     const rows = await this.query(
-      `SELECT count(*) AS c FROM (SELECT 1 FROM posts WHERE status = 'published' LIMIT :n) x`,
+      `SELECT count(*) AS c FROM (SELECT 1 FROM posts WHERE status = 'published' AND kind = 'post' LIMIT :n) x`,
       { n },
     );
     return Number(rows[0]?.c ?? 0) >= n;
@@ -211,7 +289,7 @@ export class AuroraRepository implements Repository {
   async writerStats(authorId: string, excludePostId?: string): Promise<WriterStats> {
     const rows = await this.query(
       `SELECT count(DISTINCT local_date) AS days, count(*) AS posts FROM posts
-       WHERE author_id = :a::uuid AND status = 'published'
+       WHERE author_id = :a::uuid AND status = 'published' AND kind = 'post'
          AND (CAST(:x AS text) IS NULL OR id <> CAST(:x AS uuid))`,
       { a: authorId, x: excludePostId ?? null },
     );
@@ -233,7 +311,7 @@ export class AuroraRepository implements Repository {
     const rows = await this.query(
       `SELECT l.lost_at IS NOT NULL AS lost,
               (SELECT count(DISTINCT local_date) FROM posts
-                WHERE author_id = :a::uuid AND status = 'published' AND created_at > l.lost_at) AS days
+                WHERE author_id = :a::uuid AND status = 'published' AND kind = 'post' AND created_at > l.lost_at) AS days
        FROM (SELECT max(lost_at) AS lost_at FROM follow_losses WHERE author_id = :a::uuid) l`,
       { a: authorId },
     );
@@ -305,7 +383,10 @@ export class AuroraRepository implements Repository {
    * where taste is how close the post is in meaning to what the reader gave
    * 공감 to in the last 30 days, and face is FACE_PHOTO_LIFT when the writer's
    * photo is their own face taken with the camera, else 1. A post without a
-   * score counts as 50.
+   * score counts as 50. Then times the 퍼가기 lift, 1 + w x ln(1 + sum of
+   * quote weights), each weight fading by half every day and weakened when
+   * the same person keeps quoting the same writer or the two follow each
+   * other (rules/quote.ts, QUOTES.md).
    */
   private async rankedFeed(viewerId: string, opts: FeedOptions): Promise<FeedPost[]> {
     const rows = await this.query(
@@ -316,6 +397,20 @@ export class AuroraRepository implements Repository {
        )
        SELECT ${FEED_COLUMNS}
        FROM posts p JOIN users u ON u.id = p.author_id ${AUTHOR_STATS} CROSS JOIN taste
+       LEFT JOIN LATERAL (
+         SELECT sum(
+                  power(0.5, extract(epoch FROM now() - q.created_at) / 3600 / ${QUOTE_HALF_LIFE_HOURS})
+                  * power(${QUOTE_REPEAT_FACTOR}, (
+                      SELECT count(*) FROM posts q2 JOIN posts o2 ON o2.id = q2.quote_of
+                      WHERE q2.kind = 'quote' AND q2.status = 'published' AND q2.author_id = q.author_id
+                        AND o2.author_id = p.author_id AND q2.created_at < q.created_at
+                        AND q2.created_at > q.created_at - interval '${QUOTE_REPEAT_WINDOW_DAYS} days'))
+                  * (CASE WHEN EXISTS (SELECT 1 FROM follows f1 WHERE f1.follower_id = q.author_id AND f1.followee_id = p.author_id)
+                           AND EXISTS (SELECT 1 FROM follows f2 WHERE f2.follower_id = p.author_id AND f2.followee_id = q.author_id)
+                          THEN ${QUOTE_MUTUAL_FACTOR} ELSE 1 END)) AS w
+         FROM posts q
+         WHERE q.quote_of = p.id AND q.kind = 'quote' AND q.status = 'published'
+           AND q.created_at > now() - interval '30 days') qs ON true
        WHERE ${VISIBLE} AND p.created_at > now() - interval '30 days'
        ORDER BY
          (0.5 + coalesce(p.thought_score, 50) / 100.0)
@@ -323,6 +418,7 @@ export class AuroraRepository implements Repository {
          / power(extract(epoch FROM now() - p.created_at) / 3600 + 2, 1.2)
          * (1 + 0.5 * greatest(0, 1 - coalesce(p.embedding <=> taste.c, 1)))
          * (CASE WHEN u.photo_face THEN ${FACE_PHOTO_LIFT} ELSE 1 END)
+         * (1 + ${QUOTE_LIFT_WEIGHT} * ln(1 + coalesce(qs.w, 0)))
          DESC,
          p.created_at DESC
        LIMIT :limit OFFSET :offset`,
@@ -466,7 +562,8 @@ export class AuroraRepository implements Repository {
     if (profile.length === 0) return null;
     const [posts, empathies, following, bookmarks, blocks] = await Promise.all([
       this.query(
-        `SELECT id::text, body, lang, typing_ms, local_date::text, status, created_at::text, edited_at::text
+        `SELECT id::text, body, lang, typing_ms, local_date::text, status, kind, quote_of::text,
+                created_at::text, edited_at::text
          FROM posts WHERE author_id = :u::uuid ORDER BY created_at`,
         { u: userId },
       ),
@@ -510,7 +607,7 @@ export class AuroraRepository implements Repository {
 
   async postState(postId: string): Promise<PostState | null> {
     const rows = await this.query(
-      `SELECT author_id::text, body, status, (SELECT count(*) FROM empathies e WHERE e.post_id = p.id) AS n
+      `SELECT author_id::text, body, status, kind, (SELECT count(*) FROM empathies e WHERE e.post_id = p.id) AS n
        FROM posts p WHERE id = :p::uuid AND status <> 'deleted'`,
       { p: postId },
     );
@@ -521,7 +618,40 @@ export class AuroraRepository implements Repository {
       body: r.body as string,
       status: r.status as PostState['status'],
       empathyCount: Number(r.n),
+      kind: r.kind === 'quote' ? 'quote' : 'post',
     };
+  }
+
+  async quoteTarget(viewerId: string, postId: string): Promise<QuoteTarget | null> {
+    const rows = await this.query(
+      `SELECT p.author_id::text, p.body, p.kind,
+              EXISTS (SELECT 1 FROM posts mq WHERE mq.quote_of = p.id AND mq.author_id = :v::uuid
+                      AND mq.kind = 'quote' AND mq.status = 'published') AS mine
+       FROM posts p JOIN users u ON u.id = p.author_id
+       WHERE ${VISIBLE} AND p.id = :p::uuid`,
+      { v: viewerId, p: postId },
+    );
+    const r = rows[0];
+    if (!r) return null;
+    return {
+      authorId: r.author_id as string,
+      body: r.body as string,
+      kind: r.kind === 'quote' ? 'quote' : 'post',
+      quotedByMe: Boolean(r.mine),
+    };
+  }
+
+  async quotes(viewerId: string, postId: string, opts: { before?: string; limit: number }): Promise<FeedPost[]> {
+    const rows = await this.query(
+      `SELECT ${FEED_COLUMNS}
+       FROM posts p JOIN users u ON u.id = p.author_id ${AUTHOR_STATS}
+       WHERE ${VISIBLE} AND p.kind = 'quote' AND p.quote_of = :p::uuid
+         AND (CAST(:before AS text) IS NULL OR p.created_at < CAST(:before AS timestamptz))
+       ORDER BY p.created_at DESC
+       LIMIT :limit`,
+      { v: viewerId, p: postId, before: opts.before ?? null, limit: opts.limit },
+    );
+    return rows.map(feedPost);
   }
 
   async updatePost(postId: string, authorId: string, u: PostUpdate): Promise<boolean> {
@@ -640,7 +770,7 @@ export class AuroraRepository implements Repository {
               EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_id = :v::uuid AND b.blocked_id = u.id) AS blocked
        FROM users u LEFT JOIN LATERAL (
          SELECT count(DISTINCT q.local_date) AS days, count(*) AS posts, max(q.created_at) AS last_post_at
-         FROM posts q WHERE q.author_id = u.id AND q.status = 'published') w ON true
+         FROM posts q WHERE q.author_id = u.id AND q.status = 'published' AND q.kind = 'post') w ON true
        WHERE u.id = :u::uuid`,
       { u: userId, v: viewerId },
     );

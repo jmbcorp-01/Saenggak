@@ -8,6 +8,7 @@ TypeScript Lambdas behind an HTTP API, deployed with CDK.
 | `PATCH /posts/{id}` | Edits your post until its first 공감, with the same checks. First-used phrases are worked out again from the new text. A blocked edit keeps the old text and counts as a blocked post. |
 | `DELETE /posts/{id}` | Deletes your post with its 공감, translations and first-used phrases. |
 | `GET /feed?tab=all\|following&author=&lang=ko\|en&before=` | Newest posts, with a cached Amazon Translate translation for posts in the other language. |
+| `POST /posts` with `quoteOf`, `GET /posts/{id}/quotes` | 퍼가기: one typed line on someone's post, kept as the reader's own post, and the lines on a post. See `../QUOTES.md`. |
 | `POST /posts/{id}/empathy` | Toggles 공감. Not allowed on your own post. |
 | `GET /me`, `PUT /me` | Your profile with writing days and follow status. `PUT` creates it after sign-up (handle, name, bio, language, time zone); a changed name or bio goes through the content filter. |
 | `DELETE /me` | Erases the account: posts, 공감 given and received, follows, phrases, logs, the photo file and the Cognito account. Safe to repeat. |
