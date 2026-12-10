@@ -118,6 +118,24 @@ describe('publishPost', () => {
     expect(repo.unlocked.get('u1')).toBe(true);
   });
 
+  it('turns 팔로우 예약 into follows on the day both can follow', async () => {
+    const { repo, deps } = setup();
+    for (const id of ['u1', 'u2']) {
+      await repo.saveProfile(id, { handle: id, displayName: id, bio: '', locale: 'ko', timeZone: 'Asia/Seoul' });
+    }
+    repo.unlocked.set('u2', true);
+    await repo.reserveFollow('u2', 'u1'); // u2 waits for u1
+    await repo.reserveFollow('u1', 'u2'); // u1 reserved before its own 10 days
+    expect(repo.reservations.size).toBe(2);
+    for (let day = 1; day <= 10; day++) {
+      repo.today = `2026-11-${String(day).padStart(2, '0')}`;
+      await publishPost(deps, { authorId: 'u1', text: TEXT, session: humanSession(TEXT) });
+      if (day < 10) expect(repo.follows.size).toBe(0);
+    }
+    expect(repo.reservations.size).toBe(0);
+    expect([...repo.reservedFollows].sort()).toEqual(['u1>u2', 'u2>u1']);
+  });
+
   it('counts writing days by the server clock, whatever date the app sends', async () => {
     const { repo, deps } = setup();
     for (let day = 1; day <= 10; day++) {

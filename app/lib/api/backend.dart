@@ -130,7 +130,14 @@ abstract class Backend {
 
   /// Throws [ApiException] with code `not_allowed` unless both people have follow permission.
   Future<void> follow(String userId);
+
+  /// Also cancels a 팔로우 예약.
   Future<void> unfollow(String userId);
+
+  /// 팔로우 예약: follows now when both people may follow, otherwise waits
+  /// until both have written on 10 days. Returns true when it followed now.
+  Future<bool> reserveFollow(String userId);
+  Future<void> cancelReservation(String userId);
 
   /// Alerts for a followed person's new posts. Throws [ApiException]
   /// `not_following` for someone the reader does not follow.

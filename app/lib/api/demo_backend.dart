@@ -32,6 +32,10 @@ class DemoBackend implements Backend {
   final Set<String> _claimed = {};
   final Set<String> _days = {};
   final Set<String> _following = {};
+  final Set<String> _reserved = {};
+
+  /// Writing days of other writers, for tests; the sample writers otherwise.
+  final Map<String, int> writerDays = {};
   int _next = 0;
 
   static const _sampleMe = Profile(
@@ -319,13 +323,14 @@ class DemoBackend implements Backend {
       id: id,
       handle: p.authorHandle,
       displayName: p.authorName,
-      writingDays: _demoWriters[id]?.$1 ?? 23,
+      writingDays: _daysOf(id),
       postCount: _demoWriters[id]?.$2 ?? 30,
       level: p.authorLevel,
       lastPostAt: p.authorLastPostAt,
-      followUnlocked: true,
+      followUnlocked: _daysOf(id) >= 10,
       followers: _following.contains(id) ? 1 : 0,
       followedByMe: _following.contains(id),
+      reservedByMe: _reserved.contains(id),
       alertsOn: _alerts.contains(id),
       blockedByMe: _blocked.containsKey(id),
     );
@@ -407,6 +412,12 @@ class DemoBackend implements Backend {
   Published _published(Post post, String localDate, {bool isNew = false}) {
     if (_days.add(localDate)) {
       _me = _me.copyWith(writingDays: _me.writingDays + 1, followUnlocked: _me.writingDays + 1 >= _me.daysToFollow);
+      if (_me.followUnlocked) {
+        // 팔로우 예약 go through once both sides have 10 days.
+        final due = _reserved.where((id) => _daysOf(id) >= 10).toList();
+        _reserved.removeAll(due);
+        _following.addAll(due);
+      }
     }
     final before = writerLevel(_me.writingDays, _me.postCount);
     if (isNew) {
@@ -496,7 +507,24 @@ class DemoBackend implements Backend {
   Future<void> unfollow(String userId) async {
     _following.remove(userId);
     _alerts.remove(userId);
+    _reserved.remove(userId);
   }
+
+  int _daysOf(String id) => writerDays[id] ?? _demoWriters[id]?.$1 ?? 23;
+
+  @override
+  Future<bool> reserveFollow(String userId) async {
+    _guard();
+    if (_me.followUnlocked && _daysOf(userId) >= 10) {
+      _following.add(userId);
+      return true;
+    }
+    _reserved.add(userId);
+    return false;
+  }
+
+  @override
+  Future<void> cancelReservation(String userId) async => _reserved.remove(userId);
 
   final Set<String> _alerts = {};
 

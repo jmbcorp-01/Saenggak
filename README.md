@@ -33,6 +33,9 @@ photos except a profile picture. Web, iOS and Android from one Flutter app.
 - **퍼가기 (quote).** No comments; readers pass a post on with one typed line
   that becomes their own post. Counts are seen only by the writer. See
   [QUOTES.md](QUOTES.md) for the full policy and how it lifts 추천.
+- **팔로우 예약.** Following needs 10 writing days on both sides; before that
+  the button reserves the follow, which starts by itself on the day both can.
+  See [FOLLOW.md](FOLLOW.md).
 
 ## Run
 

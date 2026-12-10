@@ -284,6 +284,8 @@ export async function refreshFollow(repo: Repository, authorId: string): Promise
   ]);
   const unlocked = followUnlocked({ writingDays, recentBlocks, daysSinceLoss });
   await repo.setFollowUnlocked(authorId, unlocked);
+  // 팔로우 예약 to or from this person become follows once both sides can follow.
+  if (unlocked) await repo.fulfillReservations(authorId);
   return unlocked;
 }
 

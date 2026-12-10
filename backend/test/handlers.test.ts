@@ -253,6 +253,41 @@ describe('profile and follow', () => {
     expect(repo.follows.size).toBe(0);
     expect(parse(await alerts(true))).toEqual({ status: 404, body: { error: 'not_following' } });
   });
+
+  it('reserves a follow until both people reach 10 days, and shows the wait to the writer only', async () => {
+    const { repo, api, write } = setup();
+    await write(event('PUT /me', { body: profile('one') }));
+    await write(event('PUT /me', { sub: U2, body: profile('two') }));
+    const reserve = () => api(event('PUT /users/{id}/reserve', { pathParameters: { id: U2 } }));
+
+    expect(parse(await reserve())).toEqual({ status: 200, body: { following: false, reserved: true } });
+    expect(parse(await api(event('GET /users/{id}', { pathParameters: { id: U2 } }))).body).toMatchObject({
+      reservedByMe: true,
+      followedByMe: false,
+    });
+    // The count is only on the writer's own profile.
+    expect(parse(await api(event('GET /users/{id}', { pathParameters: { id: U2 } }))).body.waitingCount).toBeUndefined();
+    expect(parse(await api(event('GET /me', { sub: U2 }))).body).toMatchObject({ waitingCount: 1 });
+
+    await api(event('DELETE /users/{id}/reserve', { pathParameters: { id: U2 } }));
+    expect(repo.reservations.size).toBe(0);
+
+    // Once both may follow, reserving is just following.
+    repo.unlocked.set(U1, true);
+    repo.unlocked.set(U2, true);
+    expect(parse(await reserve())).toEqual({ status: 200, body: { following: true, reserved: false } });
+    expect(parse(await api(event('PUT /users/{id}/reserve', { pathParameters: { id: U1 } })))).toMatchObject({
+      status: 403,
+      body: { error: 'self' },
+    });
+  });
+
+  it('asks for the 예약 notification kinds only when the app says it knows them', async () => {
+    const { api, social } = setup();
+    await api(event('GET /notifications'));
+    await api(event('GET /notifications', { queryStringParameters: { with: 'reserve' } }));
+    expect(social.notificationOpts).toEqual([{ reserve: false }, { reserve: true }]);
+  });
 });
 
 describe('PUT /me/photo', () => {

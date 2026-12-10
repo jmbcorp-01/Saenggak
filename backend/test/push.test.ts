@@ -57,6 +57,15 @@ describe('push messages', () => {
     expect(compose(batch({ kind: 'follow', count: 3 })).title).toBe('하루님 외 2명이 팔로우했어요');
   });
 
+  it('tells the writer and the person who reserved when a 팔로우 예약 goes through', () => {
+    const open = compose(batch({ kind: 'reserved', postId: null, count: 3 }));
+    expect(open).toMatchObject({ title: '팔로우가 열렸어요', body: '기다리던 하루님 외 2명과 이어졌어요.', data: { kind: 'reserved' } });
+    expect(compose(batch({ kind: 'reserved', postId: null })).data).toEqual({ kind: 'reserved', userId: 'actor' });
+    const joined = compose(batch({ kind: 'joined', postId: null }));
+    expect(joined).toMatchObject({ title: '하루님과 이어졌어요', body: '예약해 둔 팔로우가 시작됐어요.' });
+    expect(joined.data).toEqual({ kind: 'joined', userId: 'actor' });
+  });
+
   it('shows one new post itself, and several as a count', () => {
     const one = compose(batch({ kind: 'post' }));
     expect(one.title).toBe('하루님의 새 생각');

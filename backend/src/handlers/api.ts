@@ -54,6 +54,7 @@ const isReason = (v: unknown): v is ReportReason => REPORT_REASONS.includes(v as
  *   DELETE /me                  erases the account and everything in it
  *   GET    /users/{id}
  *   PUT    /users/{id}/follow    DELETE /users/{id}/follow
+ *   PUT    /users/{id}/reserve   DELETE /users/{id}/reserve   (팔로우 예약: follows now, or when both reach 10 days)
  *   PUT    /users/{id}/alerts    DELETE /users/{id}/alerts   alerts for their new posts
  *   POST   /posts/{id}/report    POST /users/{id}/report    { reason, note }
  *   PUT    /users/{id}/block     DELETE /users/{id}/block   GET /me/blocks
@@ -249,7 +250,14 @@ export const apiHandler = (deps: Deps) => safely(async (event: Event) => {
 
     case 'GET /notifications': {
       const before = event.queryStringParameters?.before;
-      const page = await social.notifications(me, PAGE_SIZE, before && !Number.isNaN(Date.parse(before)) ? before : undefined);
+      // Apps from 1.0.7 ask for the 팔로우 예약 kinds; older ones would show them as 공감.
+      const reserve = event.queryStringParameters?.with === 'reserve';
+      const page = await social.notifications(
+        me,
+        PAGE_SIZE,
+        before && !Number.isNaN(Date.parse(before)) ? before : undefined,
+        { reserve },
+      );
       const last = page.items.at(-1);
       return json(200, {
         items: page.items.map(({ actorPhotoKey, ...n }) => ({ ...n, actorPhotoUrl: photoUrl(actorPhotoKey) })),
@@ -278,6 +286,23 @@ export const apiHandler = (deps: Deps) => safely(async (event: Event) => {
       const on = event.routeKey === 'PUT /users/{id}/alerts';
       // Only for people the reader follows.
       return (await repo.setPostAlerts(me, id, on)) ? json(200, { alerts: on }) : json(404, { error: 'not_following' });
+    }
+
+    case 'PUT /users/{id}/reserve': {
+      if (!isUuid(id)) return json(400, { error: 'bad_request' });
+      const stop = await guard('follow');
+      if (stop) return stop;
+      const result = await repo.reserveFollow(me, id);
+      if (result === 'followed') return json(200, { following: true, reserved: false });
+      if (result === 'reserved') return json(200, { following: false, reserved: true });
+      if (result === 'not_found') return json(404, { error: 'not_found' });
+      return json(403, { error: result });
+    }
+
+    case 'DELETE /users/{id}/reserve': {
+      if (!isUuid(id)) return json(400, { error: 'bad_request' });
+      await repo.cancelReservation(me, id);
+      return json(200, { reserved: false });
     }
 
     case 'DELETE /users/{id}/follow': {

@@ -140,7 +140,8 @@ class HttpBackend implements Backend {
 
   @override
   Future<NotificationsPage> notifications({String? before}) async {
-    final j = _ok(await _send('GET', 'notifications', query: {'before': ?before}));
+    // 'with=reserve' asks for the 팔로우 예약 kinds, which older apps cannot show.
+    final j = _ok(await _send('GET', 'notifications', query: {'before': ?before, 'with': 'reserve'}));
     return NotificationsPage(
       (j['items'] as List).cast<Map<String, dynamic>>().map(AppNotification.fromJson).toList(),
       (j['unread'] as num? ?? 0).toInt(),
@@ -341,6 +342,13 @@ class HttpBackend implements Backend {
 
   @override
   Future<void> unfollow(String userId) async => _ok(await _send('DELETE', 'users/$userId/follow'));
+
+  @override
+  Future<bool> reserveFollow(String userId) async =>
+      _ok(await _send('PUT', 'users/$userId/reserve'))['following'] == true;
+
+  @override
+  Future<void> cancelReservation(String userId) async => _ok(await _send('DELETE', 'users/$userId/reserve'));
 
   @override
   Future<void> setPostAlerts(String userId, bool on) async =>

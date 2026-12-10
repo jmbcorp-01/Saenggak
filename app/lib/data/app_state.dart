@@ -754,6 +754,17 @@ class AppState extends ChangeNotifier {
     return user.copyWith(alertsOn: on);
   }
 
+  /// 팔로우 예약 or its cancelling; returns the updated profile. Reserving
+  /// follows right away when both people may follow by now.
+  Future<Profile> setReservation(Profile user, bool on) async {
+    if (on) {
+      await guarded(() => backend.reserveFollow(user.id));
+    } else {
+      await backend.cancelReservation(user.id);
+    }
+    return _afterFollowChange(user);
+  }
+
   /// Follows or unfollows and returns the updated profile.
   Future<Profile> setFollowing(Profile user, bool follow) async {
     if (follow) {
@@ -761,6 +772,10 @@ class AppState extends ChangeNotifier {
     } else {
       await backend.unfollow(user.id);
     }
+    return _afterFollowChange(user);
+  }
+
+  Future<Profile> _afterFollowChange(Profile user) async {
     final updated = await backend.user(user.id);
     me = await backend.me();
     if (me?.followUnlocked ?? false) {

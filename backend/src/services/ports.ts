@@ -205,6 +205,7 @@ export interface PostUpdate {
 }
 
 export type FollowResult = 'ok' | 'not_found' | 'not_allowed' | 'self';
+export type ReserveResult = 'followed' | 'reserved' | 'not_found' | 'not_allowed' | 'self';
 
 export interface FeedOptions {
   /** Only posts by people the viewer follows. */
@@ -295,11 +296,21 @@ export interface Repository {
   profile(
     userId: string,
     viewerId: string,
-  ): Promise<(Profile & { followedByMe: boolean; blockedByMe?: boolean; alertsByMe?: boolean }) | null>;
+  ): Promise<(Profile & { followedByMe: boolean; blockedByMe?: boolean; alertsByMe?: boolean; reservedByMe?: boolean; waitingCount?: number }) | null>;
 
   /** Both people need follow permission. */
   follow(followerId: string, followeeId: string): Promise<FollowResult>;
+  /** Also cancels a 팔로우 예약. */
   unfollow(followerId: string, followeeId: string): Promise<void>;
+
+  /**
+   * 팔로우 예약: follows now when both people may follow, otherwise keeps the
+   * ask until they both can. Never across a block.
+   */
+  reserveFollow(followerId: string, followeeId: string): Promise<ReserveResult>;
+  cancelReservation(followerId: string, followeeId: string): Promise<void>;
+  /** Turns this person's reservations, both ways, into follows where both sides may follow now. */
+  fulfillReservations(userId: string): Promise<number>;
 
   /**
    * Turns alerts for the followee's new posts on or off. Only for someone the
@@ -456,7 +467,12 @@ export interface NewReport {
 
 export interface Notification {
   /** 'post': someone whose bell the reader turned on wrote a new post. */
-  kind: 'empathy' | 'follow' | 'post' | 'quote';
+  /**
+   * 'reserved': a 팔로우 예약 on the reader became a follow.
+   * 'joined': the reader's own 예약 became a follow; the actor is the writer.
+   * Both only for apps that ask for them (older apps would show them as 공감).
+   */
+  kind: 'empathy' | 'follow' | 'post' | 'quote' | 'reserved' | 'joined';
   at: string;
   actorId: string;
   actorHandle: string;
@@ -496,7 +512,12 @@ export interface SocialRepository {
   block(blockerId: string, blockedId: string): Promise<'ok' | 'not_found' | 'self'>;
   unblock(blockerId: string, blockedId: string): Promise<void>;
   blocked(userId: string): Promise<BlockedUser[]>;
-  notifications(userId: string, limit: number, before?: string): Promise<{ items: Notification[]; unread: number }>;
+  notifications(
+    userId: string,
+    limit: number,
+    before?: string,
+    opts?: { reserve?: boolean },
+  ): Promise<{ items: Notification[]; unread: number }>;
   markNotificationsSeen(userId: string): Promise<void>;
 }
 

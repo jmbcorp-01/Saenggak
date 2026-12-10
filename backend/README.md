@@ -19,6 +19,7 @@ TypeScript Lambdas behind an HTTP API, deployed with CDK.
 | `PUT /me/photo` | `{ jpeg: base64 }`, a square JPEG of at most 2 MB taken with the app's camera. Amazon Rekognition must find exactly one clear, frontal face and no explicit or violent content; otherwise `422 { error: 'photo_refused', problem }` with `no_face`, `many_faces`, `unclear` or `inappropriate`. Counts toward the hourly write limit. |
 | `GET /users/{id}` | Someone's profile, with whether you follow them. |
 | `PUT /users/{id}/follow`, `DELETE /users/{id}/follow` | Follow and unfollow. Both people need follow permission. |
+| `PUT /users/{id}/reserve`, `DELETE /users/{id}/reserve` | 팔로우 예약: follows now, or once both people reach 10 writing days. See `../FOLLOW.md`. |
 
 Two Lambdas serve these: `write` (posting, editing, `PUT /me` and `PUT /me/photo`, which call the content filter or Rekognition) and `api` (everything else).
 Every route needs a Cognito access token; API Gateway checks it.
