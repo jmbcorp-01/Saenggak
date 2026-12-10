@@ -18,6 +18,7 @@ import '../widgets/writer_level_ui.dart';
 import '../widgets/refresh_mark.dart';
 import '../widgets/shell_chrome.dart';
 import '../widgets/skeleton.dart';
+import '../widgets/reading_focus.dart';
 import '../widgets/symbol_mark.dart';
 
 /// Timeline with "추천" (everyone) and "팔로잉" tabs.
@@ -392,70 +393,73 @@ class _PostListState extends State<_PostList> {
       },
       child: Scrollbar(
         controller: widget.controller,
-        child: CustomScrollView(
-          controller: widget.controller,
-          physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-          slivers: [
-            CupertinoSliverRefreshControl(
-              refreshTriggerPullDistance: 90,
-              refreshIndicatorExtent: 64,
-              onRefresh: () {
-                HapticFeedback.mediumImpact();
-                return state.refresh();
-              },
-              builder: (context, mode, pulled, trigger, extent) =>
-                  _RefreshBuilder(top: widget.top, mode: mode, pulled: pulled, trigger: trigger),
-            ),
-            SliverToBoxAdapter(child: SizedBox(height: widget.top)),
-            if (widget.intro) const SliverToBoxAdapter(child: UpdateCard()),
-            if (widget.intro && state.me != null)
-              SliverToBoxAdapter(
-                child: ValueListenableBuilder<bool>(
-                  valueListenable: LevelIntroSeen.instance,
-                  builder: (context, seen, _) => seen
-                      ? const SizedBox.shrink()
-                      : LevelIntroCard(seed: state.me!.id, onOpen: () => showLevelGuide(context, state.me!)),
-                ),
+        // The post under the reader's eye line comes forward as the list moves.
+        child: ReadingFocusScope(
+          child: CustomScrollView(
+            controller: widget.controller,
+            physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+            slivers: [
+              CupertinoSliverRefreshControl(
+                refreshTriggerPullDistance: 90,
+                refreshIndicatorExtent: 64,
+                onRefresh: () {
+                  HapticFeedback.mediumImpact();
+                  return state.refresh();
+                },
+                builder: (context, mode, pulled, trigger, extent) =>
+                    _RefreshBuilder(top: widget.top, mode: mode, pulled: pulled, trigger: trigger),
               ),
-            if (state.error != null)
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.all(SgSpace.lg),
-                  child: Text(state.error!, style: SgText.small.copyWith(color: SgColors.accentText)),
-                ),
-              ),
-            if (posts.isEmpty && state.loading) const SliverToBoxAdapter(child: PostSkeletonList()),
-            if (posts.isEmpty && !state.loading)
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.all(SgSpace.xxl),
-                  child: Text(t(widget.empty), textAlign: TextAlign.center, style: SgText.small),
-                ),
-              ),
-            SliverList.builder(
-              itemCount: posts.length,
-              itemBuilder: (context, i) {
-                final p = posts[i];
-                final fresh = state.fresh.contains(p.id);
-                return Appear(
-                  key: ValueKey(p.id),
-                  enabled: fresh || (opening && i < 8),
-                  delay: Duration(milliseconds: 40 * math.min(i, 8)),
-                  child: ConnectedPostTile(state: state, post: p),
-                );
-              },
-            ),
-            if (state.loading && posts.isNotEmpty)
-              const SliverToBoxAdapter(
-                child: Padding(
-                  padding: EdgeInsets.all(SgSpace.xl),
-                  child: Center(
-                    child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+              SliverToBoxAdapter(child: SizedBox(height: widget.top)),
+              if (widget.intro) const SliverToBoxAdapter(child: UpdateCard()),
+              if (widget.intro && state.me != null)
+                SliverToBoxAdapter(
+                  child: ValueListenableBuilder<bool>(
+                    valueListenable: LevelIntroSeen.instance,
+                    builder: (context, seen, _) => seen
+                        ? const SizedBox.shrink()
+                        : LevelIntroCard(seed: state.me!.id, onOpen: () => showLevelGuide(context, state.me!)),
                   ),
                 ),
+              if (state.error != null)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.all(SgSpace.lg),
+                    child: Text(state.error!, style: SgText.small.copyWith(color: SgColors.accentText)),
+                  ),
+                ),
+              if (posts.isEmpty && state.loading) const SliverToBoxAdapter(child: PostSkeletonList()),
+              if (posts.isEmpty && !state.loading)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.all(SgSpace.xxl),
+                    child: Text(t(widget.empty), textAlign: TextAlign.center, style: SgText.small),
+                  ),
+                ),
+              SliverList.builder(
+                itemCount: posts.length,
+                itemBuilder: (context, i) {
+                  final p = posts[i];
+                  final fresh = state.fresh.contains(p.id);
+                  return Appear(
+                    key: ValueKey(p.id),
+                    enabled: fresh || (opening && i < 8),
+                    delay: Duration(milliseconds: 40 * math.min(i, 8)),
+                    child: ConnectedPostTile(state: state, post: p),
+                  );
+                },
               ),
-            SliverToBoxAdapter(child: SizedBox(height: bottom)),
-          ],
+              if (state.loading && posts.isNotEmpty)
+                const SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.all(SgSpace.xl),
+                    child: Center(
+                      child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+                    ),
+                  ),
+                ),
+              SliverToBoxAdapter(child: SizedBox(height: bottom)),
+            ],
+          ),
         ),
       ),
     );
