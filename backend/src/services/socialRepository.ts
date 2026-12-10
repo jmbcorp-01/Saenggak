@@ -32,6 +32,10 @@ export class AuroraSocialRepository extends AuroraRepository implements SocialRe
          DELETE FROM follows
          WHERE (follower_id = :a::uuid AND followee_id IN (SELECT id FROM target))
             OR (followee_id = :a::uuid AND follower_id IN (SELECT id FROM target))
+       ), unreserve AS (
+         DELETE FROM follow_reservations
+         WHERE (follower_id = :a::uuid AND followee_id IN (SELECT id FROM target))
+            OR (followee_id = :a::uuid AND follower_id IN (SELECT id FROM target))
        )
        SELECT 1 AS ok FROM target`,
       { a: blockerId, b: blockedId },
@@ -55,7 +59,7 @@ export class AuroraSocialRepository extends AuroraRepository implements SocialRe
     return rows.map((r) => ({ id: r.id as string, handle: r.handle as string, displayName: r.display_name as string }));
   }
 
-  async notifications(userId: string, limit: number, before?: string) {
+  async notifications(userId: string, limit: number, before?: string, opts?: { reserve?: boolean }) {
     // Empathies on the person's posts, new followers, and new posts by people
     // whose bell the person turned on, minus anyone blocked either way.
     const events = `
@@ -63,8 +67,11 @@ export class AuroraSocialRepository extends AuroraRepository implements SocialRe
       FROM empathies e JOIN posts p ON p.id = e.post_id
       WHERE p.author_id = :u::uuid AND p.status = 'published'
       UNION ALL
-      SELECT 'follow', f.created_at, f.follower_id, NULL, NULL
+      SELECT CASE WHEN f.reserved AND :r THEN 'reserved' ELSE 'follow' END, f.created_at, f.follower_id, NULL, NULL
       FROM follows f WHERE f.followee_id = :u::uuid AND NOT f.hidden
+      UNION ALL
+      SELECT 'joined', f.created_at, f.followee_id, NULL, NULL
+      FROM follows f WHERE f.follower_id = :u::uuid AND f.reserved AND NOT f.hidden AND :r
       UNION ALL
       SELECT 'post', p.created_at, p.author_id, p.id, left(p.body, 60)
       FROM follows f JOIN posts p ON p.author_id = f.followee_id
@@ -86,7 +93,7 @@ export class AuroraSocialRepository extends AuroraRepository implements SocialRe
          AND (CAST(:before AS text) IS NULL OR n.created_at < CAST(:before AS timestamptz))
        ORDER BY n.created_at DESC
        LIMIT :limit`,
-      { u: userId, before: before ?? null, limit },
+      { u: userId, before: before ?? null, limit, r: opts?.reserve ?? false },
     );
     const [count] = await this.query(
       `SELECT count(*) AS n FROM (
@@ -94,7 +101,7 @@ export class AuroraSocialRepository extends AuroraRepository implements SocialRe
          WHERE me.id = :u::uuid AND n.created_at > me.notifications_seen_at AND ${notBlocked}
          LIMIT 100
        ) x`,
-      { u: userId },
+      { u: userId, r: opts?.reserve ?? false },
     );
     const items: Notification[] = rows.map((r) => ({
       kind: r.kind as Notification['kind'],

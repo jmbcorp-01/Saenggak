@@ -4,6 +4,7 @@ import type {
   FeedOptions,
   FeedPost,
   FollowResult,
+  ReserveResult,
   NewPost,
   NewReport,
   Notification,
@@ -173,7 +174,7 @@ export class MemoryRepo implements Repository {
     this.users.set(userId, input);
     return 'ok' as const;
   }
-  async profile(userId: string, viewerId: string): Promise<(Profile & { followedByMe: boolean; alertsByMe?: boolean }) | null> {
+  async profile(userId: string, viewerId: string): Promise<(Profile & { followedByMe: boolean; alertsByMe?: boolean; reservedByMe?: boolean; waitingCount?: number }) | null> {
     const u = this.users.get(userId);
     if (!u) return null;
     const count = (side: 0 | 1) => [...this.follows].filter((f) => f.split('>')[side] === userId).length;
@@ -184,6 +185,10 @@ export class MemoryRepo implements Repository {
       followUnlocked: this.unlocked.get(userId) ?? false, followers: count(1), following: count(0),
       followedByMe: this.follows.has(`${viewerId}>${userId}`),
       alertsByMe: this.alerts.has(`${viewerId}>${userId}`),
+      reservedByMe: this.reservations.has(`${viewerId}>${userId}`),
+      ...(userId === viewerId
+        ? { waitingCount: [...this.reservations].filter((r) => r.endsWith(`>${userId}`)).length }
+        : {}),
     };
   }
   async follow(a: string, b: string): Promise<FollowResult> {
@@ -203,6 +208,33 @@ export class MemoryRepo implements Repository {
   async unfollow(a: string, b: string) {
     this.follows.delete(`${a}>${b}`);
     this.alerts.delete(`${a}>${b}`);
+    this.reservations.delete(`${a}>${b}`);
+  }
+  reservations = new Set<string>();
+  /** Follows that started from a reservation. */
+  reservedFollows = new Set<string>();
+  async reserveFollow(a: string, b: string): Promise<ReserveResult> {
+    const r = await this.follow(a, b);
+    if (r === 'ok') return 'followed';
+    if (r !== 'not_allowed') return r;
+    this.reservations.add(`${a}>${b}`);
+    return 'reserved';
+  }
+  async cancelReservation(a: string, b: string) {
+    this.reservations.delete(`${a}>${b}`);
+  }
+  async fulfillReservations(u: string) {
+    let n = 0;
+    for (const k of [...this.reservations]) {
+      const [a, b] = k.split('>') as [string, string];
+      if ((a === u || b === u) && this.unlocked.get(a) && this.unlocked.get(b)) {
+        this.reservations.delete(k);
+        this.follows.add(k);
+        this.reservedFollows.add(k);
+        n++;
+      }
+    }
+    return n;
   }
   async toggleEmpathy(postId: string, userId: string) {
     const post = this.posts.find((p) => p.id === postId && p.status === 'published');
@@ -298,7 +330,9 @@ export class MemorySocial implements SocialRepository {
   async blocked(a: string) {
     return [...this.blocks].filter((k) => k.startsWith(`${a}>`)).map((k) => ({ id: k.split('>')[1]!, handle: 'h', displayName: 'n' }));
   }
-  async notifications() {
+  notificationOpts: ({ reserve?: boolean } | undefined)[] = [];
+  async notifications(_u: string, _l: number, _b?: string, opts?: { reserve?: boolean }) {
+    this.notificationOpts.push(opts);
     return { items: this.items, unread: this.items.length - this.seen };
   }
   async markNotificationsSeen() {

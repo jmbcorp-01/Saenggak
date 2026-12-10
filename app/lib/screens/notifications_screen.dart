@@ -43,6 +43,9 @@ class NotificationsScreen extends StatelessWidget {
                       'follow' => t('님이 나를 팔로우해요.'),
                       'post' => t('님이 새 생각을 남겼어요.'),
                       'quote' => t('님이 내 생각에 한 줄을 덧붙여 퍼갔어요.'),
+                      // 팔로우 예약: the writer's side, then the side that reserved.
+                      'reserved' => t('님이 기다리던 팔로우가 이어졌어요.'),
+                      'joined' => t('님과 이어졌어요. 예약해 둔 팔로우가 시작됐어요.'),
                       _ => t('님이 내 생각에 공감했어요.'),
                     };
                     return ListTile(

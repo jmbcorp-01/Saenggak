@@ -81,8 +81,14 @@ export class AuroraPushRepository extends AuroraRepository implements PushReposi
            JOIN empathies e ON e.post_id = p.id AND e.created_at > d.since AND e.created_at <= d.upto
          WHERE d.push_empathy AND e.user_id <> d.id
          UNION ALL
-         SELECT d.id, 'follow', f.created_at, f.follower_id, NULL, NULL
+         SELECT d.id, CASE WHEN f.reserved THEN 'reserved' ELSE 'follow' END, f.created_at, f.follower_id, NULL, NULL
          FROM due d JOIN follows f ON f.followee_id = d.id AND NOT f.hidden
+           AND f.created_at > d.since AND f.created_at <= d.upto
+         WHERE d.push_follow
+         UNION ALL
+         -- The person's own 팔로우 예약 became a follow.
+         SELECT d.id, 'joined', f.created_at, f.followee_id, NULL, NULL
+         FROM due d JOIN follows f ON f.follower_id = d.id AND f.reserved AND NOT f.hidden
            AND f.created_at > d.since AND f.created_at <= d.upto
          WHERE d.push_follow
          UNION ALL
@@ -151,6 +157,8 @@ export class AuroraPushRepository extends AuroraRepository implements PushReposi
              WHERE p.author_id = me.id AND p.status = 'published'
              UNION ALL
              SELECT f.created_at, f.follower_id FROM follows f WHERE f.followee_id = me.id AND NOT f.hidden
+             UNION ALL
+             SELECT f.created_at, f.followee_id FROM follows f WHERE f.follower_id = me.id AND f.reserved AND NOT f.hidden
              UNION ALL
              SELECT p.created_at, p.author_id
              FROM follows f JOIN posts p ON p.author_id = f.followee_id

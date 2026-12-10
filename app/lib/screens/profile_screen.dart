@@ -7,6 +7,7 @@ import '../models/post.dart';
 import '../models/profile.dart';
 import '../core/nav.dart';
 import '../theme/tokens.dart';
+import '../widgets/follow_reserve_ui.dart';
 import '../widgets/post_actions.dart';
 import '../widgets/post_tile.dart';
 import '../widgets/writer_level_ui.dart';
@@ -74,10 +75,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _toggleFollow(Profile user) async {
+    final state = widget.state;
+    final action = followActionFor(user, state.me);
+    if (action == FollowAction.reserve && !await confirmReserve(context, user, state.me)) return;
+    if (!mounted) return;
     setState(() => _busy = true);
     try {
-      final updated = await widget.state.setFollowing(user, !user.followedByMe);
-      if (mounted) setState(() => _other = updated);
+      final updated = switch (action) {
+        FollowAction.follow => await state.setFollowing(user, true),
+        FollowAction.unfollow => await state.setFollowing(user, false),
+        FollowAction.reserve => await state.setReservation(user, true),
+        FollowAction.cancelReservation => await state.setReservation(user, false),
+      };
+      if (!mounted) return;
+      setState(() => _other = updated);
+      final left = myDaysLeft(state.me);
+      final note = switch (action) {
+        FollowAction.reserve when updated.followedByMe => null,
+        FollowAction.reserve when left > 0 => t('{0} 님을 예약했어요. 내가 {1}일 더 쓰면 바로 이어져요.', [user.displayName, left]),
+        FollowAction.reserve => t('{0} 님을 예약했어요. 10일이 되면 바로 이어져요.', [user.displayName]),
+        FollowAction.cancelReservation => t('팔로우 예약을 취소했어요.'),
+        _ => null,
+      };
+      if (note != null) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(note)));
+      }
     } on ApiException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -265,9 +289,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 ),
                               if (profile.followedByMe && !profile.blockedByMe) const SizedBox(width: SgSpace.sm),
                               if (!profile.blockedByMe)
-                                _FollowButton(
+                                FollowButton(
                                   profile: profile,
-                                  canFollow: (widget.state.me?.followUnlocked ?? false) && profile.followUnlocked,
+                                  me: widget.state.me,
                                   busy: _busy,
                                   onPressed: () => _toggleFollow(profile),
                                 ),
@@ -321,25 +345,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                   if (_isMe && !profile.followUnlocked) ...[
                     const SizedBox(height: 14),
-                    FollowProgress(days: profile.writingDays, total: profile.daysToFollow),
+                    FollowProgress(
+                      days: profile.writingDays,
+                      total: profile.daysToFollow,
+                      waiting: profile.waitingCount,
+                    ),
                   ],
                   // Under the follow card, kept apart from it: follow counts
                   // writing days only, levels count days and posts together.
                   const SizedBox(height: 10),
                   LevelRow(profile: profile, onTap: () => showLevelGuide(context, profile)),
-                  if (!_isMe &&
-                      !profile.followedByMe &&
-                      !((widget.state.me?.followUnlocked ?? false) && profile.followUnlocked)) ...[
-                    const SizedBox(height: 10),
-                    Text(
-                      (widget.state.me?.followUnlocked ?? false)
-                          ? t('{0}님이 글을 쓴 날이 {1}일이 되면 팔로우할 수 있어요.', [profile.displayName, profile.daysToFollow])
-                          : t('내가 글을 쓴 날이 {0}일이 되면 팔로우할 수 있어요. 지금 {1}일째예요.', [
-                              widget.state.me?.daysToFollow ?? 10,
-                              widget.state.me?.writingDays ?? 0,
-                            ]),
-                      style: SgText.small,
-                    ),
+                  if (!_isMe && !profile.blockedByMe && !profile.followedByMe && !profile.canFollowWith(widget.state.me)) ...[
+                    const SizedBox(height: 12),
+                    FollowWhy(profile: profile, me: widget.state.me),
                   ],
                 ],
               ),
@@ -364,47 +382,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
   );
 }
 
-class _FollowButton extends StatelessWidget {
-  const _FollowButton({required this.profile, required this.canFollow, required this.busy, required this.onPressed});
-
-  final Profile profile;
-  final bool canFollow;
-  final bool busy;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final following = profile.followedByMe;
-    final style = following
-        ? OutlinedButton.styleFrom(
-            foregroundColor: SgColors.ink,
-            side: BorderSide(color: SgColors.outline),
-            textStyle: SgText.label(size: 14, weight: FontWeight.w700),
-          )
-        : OutlinedButton.styleFrom(
-            backgroundColor: SgColors.ink,
-            foregroundColor: SgColors.onInk,
-            disabledBackgroundColor: SgColors.line,
-            disabledForegroundColor: SgColors.muted,
-            side: BorderSide.none,
-            textStyle: SgText.label(size: 14, weight: FontWeight.w700),
-          );
-    final button = OutlinedButton(
-      key: const Key('follow'),
-      onPressed: busy || (!following && !canFollow) ? null : onPressed,
-      style: style,
-      child: Text(following ? t('팔로잉') : t('팔로우')),
-    );
-    return button;
-  }
-}
-
 /// "팔로우까지 3일" with one segment per writing day.
 class FollowProgress extends StatelessWidget {
-  const FollowProgress({super.key, required this.days, this.total = 10});
+  const FollowProgress({super.key, required this.days, this.total = 10, this.waiting = 0});
 
   final int days;
   final int total;
+
+  /// People who reserved a follow and wait for the reader's 10th day.
+  final int waiting;
 
   @override
   Widget build(BuildContext context) {
@@ -452,8 +438,14 @@ class FollowProgress extends StatelessWidget {
               ),
             ),
           ),
+          if (waiting > 0) ...[const SizedBox(height: 10), WaitingRow(count: waiting)],
           const SizedBox(height: 10),
-          Text(t('글을 쓴 날이 {0}일이 되면 팔로우가 열려요. 연속이 아니어도 돼요.', [total]), style: SgText.small),
+          Text(
+            waiting > 0
+                ? t('글을 쓴 날이 {0}일이 되면 팔로우가 열리고, 기다리던 분들과 바로 이어져요. 연속이 아니어도 돼요.', [total])
+                : t('글을 쓴 날이 {0}일이 되면 팔로우가 열려요. 연속이 아니어도 돼요.', [total]),
+            style: SgText.small,
+          ),
         ],
       ),
     );

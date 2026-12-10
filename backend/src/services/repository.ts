@@ -9,6 +9,7 @@ import type {
   FeedOptions,
   FeedPost,
   FollowResult,
+  ReserveResult,
   NewPost,
   PostState,
   PostUpdate,
@@ -699,6 +700,7 @@ export class AuroraRepository implements Repository {
        mine AS (SELECT id FROM posts WHERE author_id IN (SELECT id FROM me)),
        e AS (DELETE FROM empathies WHERE user_id IN (SELECT id FROM me) OR post_id IN (SELECT id FROM mine)),
        f AS (DELETE FROM follows WHERE follower_id IN (SELECT id FROM me) OR followee_id IN (SELECT id FROM me)),
+       fr AS (DELETE FROM follow_reservations WHERE follower_id IN (SELECT id FROM me) OR followee_id IN (SELECT id FROM me)),
        ph AS (DELETE FROM phrase_firsts WHERE author_id IN (SELECT id FROM me)),
        t AS (DELETE FROM translations WHERE post_id IN (SELECT id FROM mine)),
        s AS (DELETE FROM typing_sessions WHERE post_id IN (SELECT id FROM mine)),
@@ -757,7 +759,7 @@ export class AuroraRepository implements Repository {
   async profile(
     userId: string,
     viewerId: string,
-  ): Promise<(Profile & { followedByMe: boolean; blockedByMe?: boolean; alertsByMe?: boolean }) | null> {
+  ): Promise<(Profile & { followedByMe: boolean; blockedByMe?: boolean; alertsByMe?: boolean; reservedByMe?: boolean; waitingCount?: number }) | null> {
     const rows = await this.query(
       `SELECT u.id::text, u.handle, u.display_name, u.bio, u.photo_key, u.locale, u.time_zone, u.follow_unlocked,
               coalesce(w.days, 0) AS days, coalesce(w.posts, 0) AS posts, w.last_post_at::text AS last_post_at,
@@ -767,7 +769,15 @@ export class AuroraRepository implements Repository {
                       WHERE f.follower_id = :v::uuid AND f.followee_id = u.id AND NOT f.hidden) AS mine,
               EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = :v::uuid AND f.followee_id = u.id
                       AND NOT f.hidden AND f.alerts_since IS NOT NULL) AS alerts,
-              EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_id = :v::uuid AND b.blocked_id = u.id) AS blocked
+              EXISTS (SELECT 1 FROM blocks b WHERE b.blocker_id = :v::uuid AND b.blocked_id = u.id) AS blocked,
+              EXISTS (SELECT 1 FROM follow_reservations r
+                      WHERE r.follower_id = :v::uuid AND r.followee_id = u.id) AS reserved,
+              CASE WHEN u.id = :v::uuid THEN (
+                SELECT count(*) FROM follow_reservations r
+                WHERE r.followee_id = u.id
+                  AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = u.id AND b.blocked_id = r.follower_id)
+                                                        OR (b.blocker_id = r.follower_id AND b.blocked_id = u.id))
+              ) END AS waiting
        FROM users u LEFT JOIN LATERAL (
          SELECT count(DISTINCT q.local_date) AS days, count(*) AS posts, max(q.created_at) AS last_post_at
          FROM posts q WHERE q.author_id = u.id AND q.status = 'published' AND q.kind = 'post') w ON true
@@ -794,7 +804,56 @@ export class AuroraRepository implements Repository {
       followedByMe: Boolean(r.mine),
       blockedByMe: Boolean(r.blocked),
       alertsByMe: Boolean(r.alerts),
+      reservedByMe: Boolean(r.reserved),
+      ...(r.waiting === null || r.waiting === undefined ? {} : { waitingCount: Number(r.waiting) }),
     };
+  }
+
+  async reserveFollow(followerId: string, followeeId: string): Promise<ReserveResult> {
+    if (followerId === followeeId) return 'self';
+    const followed = await this.follow(followerId, followeeId);
+    if (followed === 'ok') return 'followed';
+    if (followed !== 'not_allowed') return followed;
+    // Not allowed yet: either side short of 10 days, or a block between them.
+    const rows = await this.query(
+      `INSERT INTO follow_reservations (follower_id, followee_id)
+       SELECT :a::uuid, :b::uuid
+       WHERE NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = :a::uuid AND b.blocked_id = :b::uuid)
+                                                OR (b.blocker_id = :b::uuid AND b.blocked_id = :a::uuid))
+       ON CONFLICT (follower_id, followee_id) DO UPDATE SET created_at = follow_reservations.created_at
+       RETURNING 1 AS ok`,
+      { a: followerId, b: followeeId },
+    );
+    return rows.length > 0 ? 'reserved' : 'not_allowed';
+  }
+
+  async cancelReservation(followerId: string, followeeId: string): Promise<void> {
+    await this.query(`DELETE FROM follow_reservations WHERE follower_id = :a::uuid AND followee_id = :b::uuid`, {
+      a: followerId,
+      b: followeeId,
+    });
+  }
+
+  async fulfillReservations(userId: string): Promise<number> {
+    // Every reservation to or from this person where both sides can follow now.
+    const rows = await this.query(
+      `WITH due AS (
+         DELETE FROM follow_reservations r
+         USING users a, users b
+         WHERE (r.follower_id = :u::uuid OR r.followee_id = :u::uuid)
+           AND a.id = r.follower_id AND b.id = r.followee_id
+           AND a.follow_unlocked AND b.follow_unlocked
+           AND NOT EXISTS (SELECT 1 FROM blocks k WHERE (k.blocker_id = r.follower_id AND k.blocked_id = r.followee_id)
+                                                   OR (k.blocker_id = r.followee_id AND k.blocked_id = r.follower_id))
+         RETURNING r.follower_id, r.followee_id
+       )
+       INSERT INTO follows (follower_id, followee_id, reserved)
+       SELECT follower_id, followee_id, true FROM due
+       ON CONFLICT DO NOTHING
+       RETURNING 1 AS ok`,
+      { u: userId },
+    );
+    return rows.length;
   }
 
   async follow(followerId: string, followeeId: string): Promise<FollowResult> {
@@ -829,9 +888,10 @@ export class AuroraRepository implements Repository {
   }
 
   async unfollow(followerId: string, followeeId: string): Promise<void> {
-    await this.query(`DELETE FROM follows WHERE follower_id = :a::uuid AND followee_id = :b::uuid`, {
-      a: followerId,
-      b: followeeId,
-    });
+    await this.query(
+      `WITH r AS (DELETE FROM follow_reservations WHERE follower_id = :a::uuid AND followee_id = :b::uuid)
+       DELETE FROM follows WHERE follower_id = :a::uuid AND followee_id = :b::uuid`,
+      { a: followerId, b: followeeId },
+    );
   }
 }

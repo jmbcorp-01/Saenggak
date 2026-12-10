@@ -184,13 +184,13 @@ void main() {
     expect(state.mine, isEmpty);
   });
 
-  testWidgets('follow is disabled until writing days unlock it', (tester) async {
+  testWidgets('before 10 writing days the follow button reserves instead', (tester) async {
     final state = AppState(backend: DemoBackend());
     await openHome(tester, state);
     await tester.tap(find.textContaining('@haru', findRichText: true).first);
     await tester.pumpAndSettle();
-    final follow = find.byKey(const Key('follow'));
-    expect(tester.widget<OutlinedButton>(follow).onPressed, isNull);
+    expect(find.text('팔로우 예약 · 3일 남음'), findsOneWidget);
+    expect(find.byKey(const Key('follow-why')), findsOneWidget);
   });
 
   testWidgets('follow works when both people have permission', (tester) async {

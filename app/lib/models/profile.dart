@@ -23,6 +23,8 @@ class Profile {
     this.isAdmin = false,
     this.blockedByMe = false,
     this.alertsOn = false,
+    this.reservedByMe = false,
+    this.waitingCount = 0,
   });
 
   factory Profile.fromJson(Map<String, dynamic> j) => Profile(
@@ -46,6 +48,8 @@ class Profile {
     isAdmin: j['isAdmin'] as bool? ?? false,
     blockedByMe: j['blockedByMe'] as bool? ?? false,
     alertsOn: j['alertsByMe'] as bool? ?? false,
+    reservedByMe: j['reservedByMe'] as bool? ?? false,
+    waitingCount: (j['waitingCount'] as num? ?? 0).toInt(),
   );
 
   final String id;
@@ -83,7 +87,18 @@ class Profile {
   /// The reader turned on alerts for this person's new posts.
   final bool alertsOn;
 
+  /// The reader asked to follow this person once both have written on 10 days (팔로우 예약).
+  final bool reservedByMe;
+
+  /// On the reader's own profile: how many people reserved a follow and wait
+  /// for the reader's 10th day. Never shown to anyone else.
+  final int waitingCount;
+
+  /// The reader and this person can follow each other now.
+  bool canFollowWith(Profile? me) => (me?.followUnlocked ?? false) && followUnlocked;
+
   Profile copyWith({
+    bool? reservedByMe,
     bool? blockedByMe,
     bool? followedByMe,
     int? followers,
@@ -114,5 +129,7 @@ class Profile {
     isAdmin: isAdmin,
     blockedByMe: blockedByMe ?? this.blockedByMe,
     alertsOn: alertsOn ?? this.alertsOn,
+    reservedByMe: reservedByMe ?? this.reservedByMe,
+    waitingCount: waitingCount,
   );
 }

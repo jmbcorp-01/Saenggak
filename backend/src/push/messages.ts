@@ -2,7 +2,7 @@
  * The words of a push alert. Events of one kind that arrived in the same
  * minute go out as one alert, so ten 공감 make one buzz, not ten.
  */
-export type PushKind = 'empathy' | 'follow' | 'post' | 'quote';
+export type PushKind = 'empathy' | 'follow' | 'post' | 'quote' | 'reserved' | 'joined';
 
 /** New events of one kind for one person since the last run. */
 export interface PushBatch {
@@ -59,6 +59,23 @@ function words(b: PushBatch): PushMessage {
           : others > 0 ? `${name} and ${others} ${others === 1 ? 'other' : 'others'} followed you` : `${name} followed you`,
         body: ko ? '누가 내 생각을 읽고 있는지 보세요.' : 'See who is reading your thoughts.',
         data: others > 0 ? { kind: 'follow' } : { kind: 'follow', userId: b.actorId },
+      };
+    case 'reserved':
+      // The writer reached 10 days and people who had reserved now follow them.
+      return {
+        title: ko ? '팔로우가 열렸어요' : 'Following is open',
+        body: ko
+          ? others > 0 ? `기다리던 ${name}님 외 ${others}명과 이어졌어요.` : `기다리던 ${name}님과 이어졌어요.`
+          : others > 0 ? `You're now connected with ${name} and ${others} ${others === 1 ? 'other' : 'others'} who were waiting.` : `You're now connected with ${name}, who was waiting.`,
+        data: others > 0 ? { kind: 'reserved' } : { kind: 'reserved', userId: b.actorId },
+      };
+    case 'joined':
+      return {
+        title: ko
+          ? others > 0 ? `${name}님 외 ${others}명과 이어졌어요` : `${name}님과 이어졌어요`
+          : others > 0 ? `Connected with ${name} and ${others} ${others === 1 ? 'other' : 'others'}` : `Connected with ${name}`,
+        body: ko ? '예약해 둔 팔로우가 시작됐어요.' : 'The follow you reserved has started.',
+        data: others > 0 ? { kind: 'joined' } : { kind: 'joined', userId: b.actorId },
       };
     case 'quote':
       return {

@@ -173,6 +173,22 @@ describe.skipIf(!url)('AuroraPushRepository on Postgres', () => {
     expect((await repo.takeBatches()).filter((b) => b.userId === A).map((b) => b.kind)).toEqual(['empathy']);
   });
 
+  it('tells both sides when a 팔로우 예약 becomes a follow', async () => {
+    await repo.saveToken(A, TA, 'ios');
+    await repo.saveToken(B, TB, 'web');
+    for (const t of ['empathies', 'follows', 'posts']) await sql(`UPDATE ${t} SET created_at = created_at - interval '1 hour'`);
+    await sql(`DELETE FROM follows WHERE follower_id = $1 AND followee_id = $2`, [A, B]);
+    await rewind();
+    await sql(`INSERT INTO follows (follower_id, followee_id, created_at, reserved) VALUES ($1, $2, ${ago}, true)`, [A, B]);
+    const batches = (await repo.takeBatches()).filter((b) => b.kind === 'reserved' || b.kind === 'joined');
+    expect(batches.map((b) => [b.userId, b.kind, b.actorName]).sort()).toEqual(
+      [
+        [A, 'joined', 'bb name'],
+        [B, 'reserved', 'aa name'],
+      ].sort(),
+    );
+  });
+
   it('forgets tokens in bulk', async () => {
     await repo.removeTokens([TA, TB]);
     expect((await repo.tokens([A, B])).size).toBe(0);

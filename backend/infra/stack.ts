@@ -372,6 +372,8 @@ export class SaenggakStack extends Stack {
       ['/users/{id}', M.GET, apiIntegration],
       ['/users/{id}/follow', M.PUT, apiIntegration],
       ['/users/{id}/follow', M.DELETE, apiIntegration],
+      ['/users/{id}/reserve', M.PUT, apiIntegration],
+      ['/users/{id}/reserve', M.DELETE, apiIntegration],
       ['/users/{id}/alerts', M.PUT, apiIntegration],
       ['/users/{id}/alerts', M.DELETE, apiIntegration],
       ['/users/{id}/block', M.PUT, apiIntegration],

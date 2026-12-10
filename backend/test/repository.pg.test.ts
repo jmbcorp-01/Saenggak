@@ -538,4 +538,54 @@ describe.skipIf(!url)('AuroraRepository on Postgres', () => {
     const [orphan] = await repo.feed(Q3, { following: false, authorId: Q2, limit: 5 });
     expect(orphan).toMatchObject({ id: q.postId, kind: 'quote', quoteOf: null });
   });
+
+  it('keeps 팔로우 예약 until both can follow, then follows and tells both sides', async () => {
+    const R1 = 'eeeeeeee-0000-4eee-8eee-000000000001';
+    const R2 = 'eeeeeeee-0000-4eee-8eee-000000000002';
+    const R3 = 'eeeeeeee-0000-4eee-8eee-000000000003';
+    for (const [id, handle] of [[R1, 'r1'], [R2, 'r2'], [R3, 'r3']] as const) {
+      await repo.saveProfile(id, { handle, displayName: handle, bio: '', locale: 'ko', timeZone: 'Asia/Seoul' });
+    }
+    const social = new AuroraSocialRepository('arn:cluster', 'arn:secret', 'test', new PgDataApi(client) as unknown as RDSDataClient);
+    await repo.setFollowUnlocked(R1, true);
+
+    // R1 may follow, R2 may not yet: the ask waits.
+    expect(await repo.reserveFollow(R1, R2)).toBe('reserved');
+    expect(await repo.reserveFollow(R1, R2)).toBe('reserved'); // once only
+    expect(await repo.reserveFollow(R3, R2)).toBe('reserved');
+    expect(await repo.reserveFollow(R1, R1)).toBe('self');
+    expect((await repo.profile(R2, R1))).toMatchObject({ reservedByMe: true, followedByMe: false });
+    expect((await repo.profile(R2, R1))?.waitingCount).toBeUndefined();
+    expect((await repo.profile(R2, R2))?.waitingCount).toBe(2);
+
+    // A block ends a reservation and stops a new one.
+    expect(await social.block(R2, R3)).toBe('ok');
+    expect((await repo.profile(R2, R2))?.waitingCount).toBe(1);
+    expect(await repo.reserveFollow(R3, R2)).toBe('not_allowed');
+    await social.unblock(R2, R3);
+
+    // R2 reaches 10 days: R1's reservation becomes a follow; R3 still cannot follow.
+    await repo.reserveFollow(R3, R2);
+    await repo.setFollowUnlocked(R2, true);
+    expect(await repo.fulfillReservations(R2)).toBe(1);
+    expect(await repo.profile(R2, R1)).toMatchObject({ followedByMe: true, reservedByMe: false, followers: 1 });
+    expect((await repo.profile(R2, R2))?.waitingCount).toBe(1);
+
+    const writer = await social.notifications(R2, 30, undefined, { reserve: true });
+    expect(writer.items.find((x) => x.actorHandle === 'r1')).toMatchObject({ kind: 'reserved' });
+    const older = await social.notifications(R2, 30);
+    expect(older.items.find((x) => x.actorHandle === 'r1')).toMatchObject({ kind: 'follow' });
+    const reserver = await social.notifications(R1, 30, undefined, { reserve: true });
+    expect(reserver.items.find((x) => x.actorHandle === 'r2')).toMatchObject({ kind: 'joined' });
+    expect((await social.notifications(R1, 30)).items.some((x) => x.actorHandle === 'r2')).toBe(false);
+
+    // R3 reaches 10 days later: its own reservation goes through.
+    await repo.setFollowUnlocked(R3, true);
+    expect(await repo.fulfillReservations(R3)).toBe(1);
+    expect((await repo.profile(R2, R2))).toMatchObject({ waitingCount: 0, followers: 2 });
+
+    // Unfollowing also clears any reservation.
+    await repo.unfollow(R1, R2);
+    expect((await repo.profile(R2, R1))).toMatchObject({ followedByMe: false, reservedByMe: false });
+  });
 });
