@@ -166,12 +166,49 @@ class AppState extends ChangeNotifier {
   /// The reader's own profile; null for a new account.
   Future<void> loadMe() async {
     me = await backend.me();
-    // The language saved on the account follows the person to new devices.
-    final saved = me?.locale;
-    if (saved != null && saved != AppLang.instance.value) AppLang.instance.set(saved);
+    _matchLanguage();
     notifyListeners();
     // Decides whether the reader's own posts offer to stay out of sharing.
     if (me != null) unawaited(loadSharing().catchError((Object _) {}));
+  }
+
+  /// Keeps the app's language and the account's in step.
+  ///
+  /// A language chosen on this device (on the start screen, in settings)
+  /// wins: the account is brought in line, so the feed is translated into
+  /// it and the account no longer switches the app back on the next launch.
+  /// Only a device with no choice of its own (a new phone, or a launch whose
+  /// saved choice could not be read) takes the account's language.
+  void _matchLanguage() {
+    final saved = me?.locale;
+    final app = AppLang.instance;
+    if (saved == null || saved == app.value) return;
+    if (app.chosen) {
+      unawaited(_saveLocale(app.value));
+    } else {
+      app.set(saved);
+    }
+  }
+
+  /// Saves [lang] on the account without disturbing the screen; a failure
+  /// is tried again on the next launch.
+  Future<void> _saveLocale(String lang) async {
+    final current = me;
+    if (current == null) return;
+    try {
+      final saved = await backend.saveProfile(
+        handle: current.handle,
+        displayName: current.displayName,
+        bio: current.bio,
+        locale: lang,
+        timeZone: current.timeZone,
+      );
+      // Another change may have replaced the profile meanwhile.
+      if (identical(me, current)) {
+        me = saved;
+        notifyListeners();
+      }
+    } catch (_) {}
   }
 
   /// The first page of each list. Until it arrives the feed shows

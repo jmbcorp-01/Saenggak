@@ -9,6 +9,7 @@ import 'avatar.dart';
 import 'pressable.dart';
 import 'paged_post_body.dart';
 import 'quote_ui.dart';
+import 'reading_focus.dart';
 
 export 'avatar.dart';
 
@@ -270,20 +271,22 @@ class _PostTileState extends State<PostTile> {
                         const SizedBox(height: 48),
                     ],
                   ),
-                  Padding(
-                    padding: const EdgeInsets.only(right: SgSpace.sm),
-                    child: AnimatedSize(
-                      duration: SgMotion.medium,
-                      curve: SgMotion.ease,
-                      alignment: Alignment.topLeft,
-                      child: AnimatedSwitcher(
+                  ReadingFocus(
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: SgSpace.sm),
+                      child: AnimatedSize(
                         duration: SgMotion.medium,
-                        layoutBuilder: (current, previous) =>
-                            Stack(alignment: Alignment.topLeft, children: [...previous, ?current]),
-                        child: PagedPostBody(
-                          translated ? post.translation! : post.body,
-                          key: ValueKey(translated),
-                          style: SgText.body,
+                        curve: SgMotion.ease,
+                        alignment: Alignment.topLeft,
+                        child: AnimatedSwitcher(
+                          duration: SgMotion.medium,
+                          layoutBuilder: (current, previous) =>
+                              Stack(alignment: Alignment.topLeft, children: [...previous, ?current]),
+                          child: PagedPostBody(
+                            translated ? post.translation! : post.body,
+                            key: ValueKey(translated),
+                            style: SgText.body,
+                          ),
                         ),
                       ),
                     ),

@@ -7,6 +7,7 @@ import '../core/nav.dart';
 import '../data/app_state.dart';
 import '../l10n/l10n.dart';
 import '../theme/tokens.dart';
+import '../widgets/reading_focus.dart';
 import '../widgets/post_actions.dart';
 import '../widgets/post_tile.dart' show Avatar;
 import 'profile_screen.dart';
@@ -121,19 +122,21 @@ class _SearchScreenState extends State<SearchScreen> {
         children: [note(t('찾는 결과가 없어요.'))],
       );
     }
-    return ListView(
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      children: [
-        if (state.people.isNotEmpty) ...[
-          _Section(t('사람')),
-          for (final p in state.people) _PersonTile(state: state, person: p),
+    return ReadingFocusScope(
+      child: ListView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        children: [
+          if (state.people.isNotEmpty) ...[
+            _Section(t('사람')),
+            for (final p in state.people) _PersonTile(state: state, person: p),
+          ],
+          if (state.found.isNotEmpty) ...[
+            _Section(t('비슷한 생각')),
+            for (final post in state.found) ConnectedPostTile(state: state, post: post),
+          ],
+          const SizedBox(height: 96),
         ],
-        if (state.found.isNotEmpty) ...[
-          _Section(t('비슷한 생각')),
-          for (final post in state.found) ConnectedPostTile(state: state, post: post),
-        ],
-        const SizedBox(height: 96),
-      ],
+      ),
     );
   }
 }
