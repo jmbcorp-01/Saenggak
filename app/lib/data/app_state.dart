@@ -426,6 +426,24 @@ class AppState extends ChangeNotifier {
     await refresh();
   }
 
+  /// 퍼가기: one typed line on [postId]. The post shows as quoted at once and
+  /// the lists reload behind the sheet. Null when saved; otherwise why not.
+  Future<Rejected?> quote(String postId, String text, TypingSession session) async {
+    var refused = await backend.quote(postId, text: text, session: session);
+    final ask = askHumanCheck;
+    if (refused?.reason == RejectReason.humanCheck && ask != null && await ask()) {
+      refused = await backend.quote(postId, text: text, session: session);
+    }
+    if (refused == null) {
+      _replace(postId, (p) => p.copyWith(quotedByMe: true));
+      unawaited(refresh().catchError((_) {}));
+    }
+    return refused;
+  }
+
+  /// The 퍼가기 lines written on [postId], newest first.
+  Future<List<Post>> loadQuotes(String postId) async => (await backend.quotes(postId, lang: lang)).items;
+
   Future<void> delete(Post post) async {
     await backend.delete(post.id);
     found = found.where((p) => p.id != post.id).toList();

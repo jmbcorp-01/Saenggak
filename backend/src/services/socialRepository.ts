@@ -70,7 +70,12 @@ export class AuroraSocialRepository extends AuroraRepository implements SocialRe
       FROM follows f JOIN posts p ON p.author_id = f.followee_id
         JOIN users au ON au.id = p.author_id AND au.suspended_at IS NULL
       WHERE f.follower_id = :u::uuid AND f.alerts_since IS NOT NULL AND NOT f.hidden
-        AND p.status = 'published' AND p.created_at >= f.alerts_since`;
+        AND p.status = 'published' AND p.created_at >= f.alerts_since
+      UNION ALL
+      SELECT 'quote', q.created_at, q.author_id, q.id, left(q.body, 60)
+      FROM posts o JOIN posts q ON q.quote_of = o.id AND q.kind = 'quote' AND q.status = 'published'
+        JOIN users qu ON qu.id = q.author_id AND qu.suspended_at IS NULL
+      WHERE o.author_id = :u::uuid AND o.status = 'published'`;
     const notBlocked = `NOT EXISTS (SELECT 1 FROM blocks b
         WHERE (b.blocker_id = :u::uuid AND b.blocked_id = n.actor) OR (b.blocker_id = n.actor AND b.blocked_id = :u::uuid))`;
     const rows = await this.query(

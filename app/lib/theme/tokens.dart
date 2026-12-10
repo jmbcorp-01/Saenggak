@@ -286,6 +286,8 @@ class SgIcons {
   static const bookmark = Icons.bookmark_border_rounded;
   static const bookmarked = Icons.bookmark_rounded;
   static const link = Icons.link_rounded;
+  static const quote = Icons.repeat_rounded;
+  static const lock = Icons.lock_outline_rounded;
 }
 
 ThemeData buildTheme([SgPalette p = SgPalette.light]) {

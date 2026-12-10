@@ -3,7 +3,7 @@ import type { RDSDataClient } from '@aws-sdk/client-rds-data';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadMigrations, migrate, type MigrationDb } from '../src/db/migrate.js';
-import { deletePost, editPost, publishPost } from '../src/posts/publish.js';
+import { deletePost, editPost, publishPost, publishQuote } from '../src/posts/publish.js';
 import { MAX_COSINE_DISTANCE } from '../src/rules/similar.js';
 import { AuroraAdminRepository } from '../src/services/adminRepository.js';
 import { AuroraRepository } from '../src/services/repository.js';
@@ -480,5 +480,62 @@ describe.skipIf(!url)('AuroraRepository on Postgres', () => {
     for (const sql of CLEANUP_SQL) await client.query(sql);
     const left = await client.query(`SELECT count(*) AS n FROM write_log WHERE author_id = $1 AND at < now() - interval '1 day'`, [A]);
     expect(Number(left.rows[0].n)).toBe(0);
+  });
+
+  it('stores 퍼가기 lines, shows them on both posts, lifts the original in 추천 and notifies its writer', async () => {
+    const Q1 = 'dddddddd-0000-4ddd-8ddd-000000000001';
+    const Q2 = 'dddddddd-0000-4ddd-8ddd-000000000002';
+    const Q3 = 'dddddddd-0000-4ddd-8ddd-000000000003';
+    for (const [id, handle] of [[Q1, 'q1'], [Q2, 'q2'], [Q3, 'q3']] as const) {
+      await repo.saveProfile(id, { handle, displayName: handle, bio: '', locale: 'ko', timeZone: 'Asia/Seoul' });
+    }
+    const social = new AuroraSocialRepository('arn:cluster', 'arn:secret', 'test', new PgDataApi(client) as unknown as RDSDataClient);
+    const first = await publishPost(deps(), input(Q1));
+    const other = await publishPost(deps(), input(Q3, EDITED));
+    expect(first.kind).toBe('published');
+    expect(other.kind).toBe('published');
+    if (first.kind !== 'published' || other.kind !== 'published') return;
+    const O = first.postId;
+
+    const LINE = '나도 오늘 그런 시간이 있었어요. 조용해서 들렸어요.';
+    const quote = (authorId: string, quoteOf: string) =>
+      publishQuote(deps(), { authorId, text: LINE, session: humanSession(LINE), quoteOf });
+    const q = await quote(Q2, O);
+    expect(q.kind).toBe('quoted');
+    if (q.kind !== 'quoted') return;
+    expect((await quote(Q2, O)).kind).toBe('already_quoted');
+    expect((await quote(Q1, O)).kind).toBe('self');
+    expect((await quote(Q3, q.postId)).kind).toBe('not_quotable');
+
+    // The line carries the post; the post shows who quoted it, and only its writer sees counts.
+    const [line] = await repo.feed(Q3, { following: false, authorId: Q2, limit: 5 });
+    expect(line).toMatchObject({ id: q.postId, kind: 'quote', body: LINE, quoteOf: { id: O, authorHandle: 'q1', body: TEXT } });
+    const mine = await repo.post(Q1, O);
+    expect(mine).toMatchObject({ quoteCount: 1, quotesLastDay: 1, quotedBy: [{ id: Q2, handle: 'q2', name: 'q2', photoKey: null }] });
+    const theirs = await repo.post(Q3, O);
+    expect(theirs?.quoteCount).toBeUndefined();
+    expect(theirs?.quotedBy?.map((x) => x.handle)).toEqual(['q2']);
+    expect((await repo.post(Q2, O))?.quotedByMe).toBe(true);
+    expect((await repo.quotes(Q3, O, { limit: 10 })).map((p) => p.id)).toEqual([q.postId]);
+
+    // A line is not a writing day, a post or a level step.
+    expect(await repo.writingDays(Q2)).toBe(0);
+    expect((await repo.profile(Q2, Q2))?.postCount).toBe(0);
+    expect((await repo.writerStats(Q2)).posts).toBe(0);
+
+    // Two posts alike in every way but the quote: the quoted one ranks first.
+    await client.query(`UPDATE posts SET created_at = now() - interval '1 hour', thought_score = 50 WHERE id = ANY($1::uuid[])`, [[O, other.postId]]);
+    await client.query(`DELETE FROM empathies WHERE post_id = ANY($1::uuid[])`, [[O, other.postId]]);
+    const ranked = (await repo.feed(B, { following: false, ranked: true, limit: 100 })).map((p) => p.id);
+    expect(ranked.indexOf(O)).toBeGreaterThanOrEqual(0);
+    expect(ranked.indexOf(O)).toBeLessThan(ranked.indexOf(other.postId));
+
+    const n = await social.notifications(Q1, 30);
+    expect(n.items.find((x) => x.kind === 'quote')).toMatchObject({ actorHandle: 'q2', postId: q.postId, excerpt: LINE });
+
+    // Deleting the original leaves the line, showing the original is gone.
+    expect(await deletePost(repo, O, Q1)).toBe(true);
+    const [orphan] = await repo.feed(Q3, { following: false, authorId: Q2, limit: 5 });
+    expect(orphan).toMatchObject({ id: q.postId, kind: 'quote', quoteOf: null });
   });
 });

@@ -277,6 +277,24 @@ class HttpBackend implements Backend {
   @override
   Future<void> delete(String postId) async => _ok(await _send('DELETE', 'posts/$postId'));
 
+  @override
+  Future<Rejected?> quote(String postId, {required String text, required TypingSession session}) async {
+    final http.Response res;
+    try {
+      res = await _send('POST', 'posts', body: {'text': text, 'session': session.toJson(), 'quoteOf': postId});
+    } on http.ClientException {
+      return const Rejected(RejectReason.network);
+    }
+    if (res.statusCode == 201 || res.statusCode == 200) return null;
+    return Rejected.fromJson(res.statusCode, _json(res));
+  }
+
+  @override
+  Future<FeedPage> quotes(String postId, {required String lang, String? before}) async {
+    final j = _ok(await _send('GET', 'posts/$postId/quotes', query: {'lang': lang, 'cursor': ?before}));
+    return FeedPage(_posts(j), j['next'] as String?);
+  }
+
   List<Post> _posts(Map<String, dynamic> j) =>
       (j['items'] as List).cast<Map<String, dynamic>>().map((p) => Post.fromJson(p, myId: myId)).toList();
 

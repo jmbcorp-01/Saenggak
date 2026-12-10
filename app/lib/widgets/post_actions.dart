@@ -10,7 +10,10 @@ import 'ask_note.dart';
 import '../screens/compose_screen.dart';
 import '../screens/profile_screen.dart';
 import '../theme/tokens.dart';
+import '../screens/post_screen.dart';
+import '../screens/quotes_screen.dart';
 import 'post_tile.dart';
+import 'quote_ui.dart';
 import 'report_sheet.dart';
 import 'share_card.dart';
 
@@ -49,7 +52,26 @@ class ConnectedPostTile extends StatelessWidget {
         lang: state.lang,
       ),
       onShareExclude: (state.sharing?.shareOk ?? false) ? () => _shareExclude(context) : null,
+      onQuote: _quoteTarget == null ? null : () => showQuoteSheet(context, state, _quoteTarget!),
+      onOpenQuoted: post.quoteOf == null
+          ? null
+          : () => pushPage<void>(context, (_) => PostScreen(state: state, postId: post.quoteOf!.id)),
+      onOpenQuotes: post.quotedBy.isNotEmpty || (post.quoteCount ?? 0) > 0
+          ? () => pushPage<void>(context, (_) => QuotesScreen(state: state, post: post))
+          : null,
     );
+  }
+
+  /// What the 퍼가기 button passes on: this post, or the post a line carries.
+  /// Nothing for the reader's own posts, or a line carrying one of them.
+  QuotedPost? get _quoteTarget {
+    final myId = state.me?.id;
+    if (post.isMine) return null;
+    if (post.isQuote) {
+      final o = post.quoteOf;
+      return o == null || o.authorId == myId ? null : o;
+    }
+    return QuotedPost.of(post);
   }
 
   Future<void> _shareExclude(BuildContext context) async {

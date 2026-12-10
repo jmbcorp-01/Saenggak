@@ -11,6 +11,7 @@ import {
   thoughtScore,
   type TextSignals,
 } from '../rules/thoughtScore.js';
+import { checkQuote, tidyQuote, type QuoteVerdict } from '../rules/quote.js';
 import type { ContentFilter, Embedder, ModerationReason, Repository } from '../services/ports.js';
 
 /** Posts, edits and profile changes a writer can send per hour. Each one costs a filter call. */
@@ -77,6 +78,8 @@ interface Screened {
   session: TypingSession;
   /** The writer's calendar day in their own time zone, worked out on the server. */
   localDate: string;
+  /** For a 퍼가기 line: the post it carries and that post's text. */
+  quote?: { postId: string; body: string };
 }
 
 /**
@@ -129,7 +132,7 @@ async function moderate(
 ): Promise<Rejected | { signals: TextSignals | null }> {
   let verdict;
   try {
-    verdict = await deps.filter.moderate(s.body);
+    verdict = await deps.filter.moderate(s.body, s.quote ? { quoting: s.quote.body } : undefined);
   } catch (e) {
     console.error('content filter failed', e);
     return { kind: 'filter_unavailable' };
@@ -145,6 +148,7 @@ async function moderate(
     blockedReason: verdict.reason,
     session: s.session,
     issues: [],
+    ...(s.quote ? { quoteOf: s.quote.postId } : {}),
   });
   const unlocked = await refreshFollow(deps.repo, input.authorId);
   return { kind: 'blocked', reason: verdict.reason, followUnlocked: unlocked };
@@ -242,7 +246,8 @@ export async function publishPost(deps: PublishDeps, input: PublishInput): Promi
 export async function editPost(deps: PublishDeps, input: EditInput): Promise<EditResult> {
   const current = await deps.repo.postState(input.postId);
   if (!current || current.authorId !== input.authorId || current.status !== 'published') return { kind: 'not_found' };
-  if (current.empathyCount > 0) return { kind: 'locked' };
+  // A 퍼가기 line is not edited: delete it and quote again.
+  if (current.empathyCount > 0 || current.kind === 'quote') return { kind: 'locked' };
 
   // The app opens the editor with the current text, so the session records only the change.
   const s = await prepare(deps.repo, input, screen(input, current.body));
@@ -280,4 +285,74 @@ export async function refreshFollow(repo: Repository, authorId: string): Promise
   const unlocked = followUnlocked({ writingDays, recentBlocks, daysSinceLoss });
   await repo.setFollowUnlocked(authorId, unlocked);
   return unlocked;
+}
+
+// ---- 퍼가기 (quote) ----
+
+export interface QuoteInput extends PublishInput {
+  /** The post the line is written on. */
+  quoteOf: string;
+}
+
+export type QuoteResult =
+  | Exclude<Rejected, { kind: 'invalid_length' }>
+  | { kind: 'invalid_quote'; verdict: Exclude<QuoteVerdict, 'ok'> }
+  | { kind: 'not_found' }
+  | { kind: 'self' }
+  | { kind: 'not_quotable' }
+  | { kind: 'already_quoted' }
+  | { kind: 'quoted'; postId: string; typingMs: number };
+
+/**
+ * A 퍼가기: one typed line on someone else's post, saved as a post of kind
+ * 'quote'. The line must be typed by hand like any post, is 5 to 80 Korean
+ * characters, cannot be copied out of the post, and goes through the content
+ * filter as a reaction to that post. Quotes of quotes are refused (the app
+ * quotes the original), and each person quotes a post once. A quote is not a
+ * writing day, a post count or a level step, and gets no embedding, so it is
+ * never a similar thought or a search hit.
+ */
+export async function publishQuote(deps: PublishDeps, input: QuoteInput): Promise<QuoteResult> {
+  const target = await deps.repo.quoteTarget(input.authorId, input.quoteOf);
+  if (!target) return { kind: 'not_found' };
+  if (target.authorId === input.authorId) return { kind: 'self' };
+  if (target.kind === 'quote') return { kind: 'not_quotable' };
+  if (target.quotedByMe) return { kind: 'already_quoted' };
+
+  const body = tidyQuote(input.text);
+  const verdict = checkQuote(body, target.body);
+  if (verdict !== 'ok') return { kind: 'invalid_quote', verdict };
+  const session = parseSession(input.session);
+  if (!session) return { kind: 'not_human', issues: ['invalid_session'] };
+  const issues = evaluate(session, [...input.text].length);
+  if (issues.length > 0) return { kind: 'not_human', issues };
+
+  const s = await prepare(deps.repo, input, { body, lang: detectLang(body), session });
+  if ('kind' in s) return s as QuoteResult;
+  const screened: Screened = { ...s, quote: { postId: input.quoteOf, body: target.body } };
+  const moderated = await moderate(deps, input, screened);
+  if ('kind' in moderated) return moderated as QuoteResult;
+
+  let postId: string;
+  try {
+    postId = await deps.repo.insertPost({
+      authorId: input.authorId,
+      body,
+      lang: screened.lang,
+      typingMs: session.activeMs,
+      localDate: screened.localDate,
+      status: 'published',
+      session,
+      issues: [],
+      quoteOf: input.quoteOf,
+    });
+  } catch (e) {
+    // A second tap that raced the first one.
+    if (/posts_quote_once|duplicate key/i.test(String(e))) return { kind: 'already_quoted' };
+    throw e;
+  }
+  const process = processScore(session);
+  const content = contentScore({ signals: moderated.signals, nearDuplicate: false, firstPhrases: 0 });
+  await deps.repo.setThoughtScores(postId, { process, content, thought: thoughtScore(process, content) });
+  return { kind: 'quoted', postId, typingMs: session.activeMs };
 }

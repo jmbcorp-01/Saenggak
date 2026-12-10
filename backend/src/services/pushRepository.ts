@@ -93,6 +93,15 @@ export class AuroraPushRepository extends AuroraRepository implements PushReposi
              AND p.created_at >= f.alerts_since AND p.created_at > d.since AND p.created_at <= d.upto
            JOIN users au ON au.id = p.author_id AND au.suspended_at IS NULL
          WHERE d.push_posts
+         UNION ALL
+         -- 퍼가기 on the person's posts go with the 공감 setting.
+         SELECT d.id, 'quote', q.created_at, q.author_id, q.id, left(q.body, 80)
+         FROM due d
+           JOIN posts o ON o.author_id = d.id AND o.status = 'published'
+           JOIN posts q ON q.quote_of = o.id AND q.kind = 'quote' AND q.status = 'published'
+             AND q.created_at > d.since AND q.created_at <= d.upto
+           JOIN users qu ON qu.id = q.author_id AND qu.suspended_at IS NULL
+         WHERE d.push_empathy
        ), fresh AS (
          SELECT ev.* FROM ev
          WHERE NOT EXISTS (SELECT 1 FROM blocks b
@@ -103,7 +112,7 @@ export class AuroraPushRepository extends AuroraRepository implements PushReposi
                AND s.post_id = coalesce(ev.post_id, '00000000-0000-0000-0000-000000000000'::uuid) AND s.at > now() - interval '1 day')
        ), remember AS (
          INSERT INTO push_sent (user_id, kind, actor_id, post_id)
-         SELECT DISTINCT recipient, kind, actor, coalesce(post_id, '00000000-0000-0000-0000-000000000000'::uuid) FROM fresh WHERE kind <> 'post'
+         SELECT DISTINCT recipient, kind, actor, coalesce(post_id, '00000000-0000-0000-0000-000000000000'::uuid) FROM fresh WHERE kind IN ('empathy', 'follow')
          ON CONFLICT (user_id, kind, actor_id, post_id) DO UPDATE SET at = now()
        ), latest AS (
          SELECT ev.*, count(*) OVER w AS n, row_number() OVER (w ORDER BY ev.created_at DESC) AS rn,
@@ -148,6 +157,11 @@ export class AuroraPushRepository extends AuroraRepository implements PushReposi
                JOIN users au ON au.id = p.author_id AND au.suspended_at IS NULL
              WHERE f.follower_id = me.id AND f.alerts_since IS NOT NULL AND NOT f.hidden
                AND p.status = 'published' AND p.created_at >= f.alerts_since
+             UNION ALL
+             SELECT q.created_at, q.author_id
+             FROM posts o JOIN posts q ON q.quote_of = o.id AND q.kind = 'quote' AND q.status = 'published'
+               JOIN users qu ON qu.id = q.author_id AND qu.suspended_at IS NULL
+             WHERE o.author_id = me.id AND o.status = 'published'
            ) n
            WHERE n.created_at > me.notifications_seen_at
              AND NOT EXISTS (SELECT 1 FROM blocks b

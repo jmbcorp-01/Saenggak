@@ -71,6 +71,12 @@ enum RejectReason {
   profileRequired,
   humanCheck,
   network,
+  // 퍼가기 lines
+  quoteTooShort,
+  quoteTooLong,
+  quoteCopied,
+  alreadyQuoted,
+  notQuotable,
 }
 
 class Rejected extends PublishOutcome {
@@ -101,6 +107,17 @@ class Rejected extends PublishOutcome {
         return const Rejected(RejectReason.profileRequired);
       case 'human_check':
         return const Rejected(RejectReason.humanCheck);
+      case 'invalid_quote':
+        return Rejected(switch (j['verdict']) {
+          'too_long' => RejectReason.quoteTooLong,
+          'copied' => RejectReason.quoteCopied,
+          _ => RejectReason.quoteTooShort,
+        });
+      case 'already_quoted':
+        return const Rejected(RejectReason.alreadyQuoted);
+      case 'self':
+      case 'not_quotable':
+        return const Rejected(RejectReason.notQuotable);
     }
     return const Rejected(RejectReason.network);
   }
@@ -123,6 +140,11 @@ class Rejected extends PublishOutcome {
     RejectReason.profileRequired => t('프로필을 먼저 만들어주세요.'),
     RejectReason.humanCheck => t('사람인지 확인한 뒤에 올릴 수 있어요.'),
     RejectReason.network => t('연결이 불안정해요. 잠시 후 다시 시도해주세요.'),
+    RejectReason.quoteTooShort => t('한 줄을 조금 더 써주세요. 한국어 5자, 영어 10글자부터 퍼갈 수 있어요.'),
+    RejectReason.quoteTooLong => t('한 줄로 줄여주세요. 한국어 80자까지 덧붙일 수 있어요.'),
+    RejectReason.quoteCopied => t('원글을 옮겨 적은 줄은 덧붙일 수 없어요. 내 생각을 한 줄로 써주세요.'),
+    RejectReason.alreadyQuoted => t('이미 퍼간 생각이에요.'),
+    RejectReason.notQuotable => t('이 글은 퍼갈 수 없어요.'),
     RejectReason.blocked => switch (blockedFor) {
       'profanity' => t('욕설이나 비하 표현이 있어 올리지 않았어요.'),
       'sexual' => t('성적인 내용이 있어 올리지 않았어요.'),

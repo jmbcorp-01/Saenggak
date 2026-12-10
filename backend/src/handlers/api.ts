@@ -1,4 +1,4 @@
-import { isLang, spreadAuthors, translateFeed } from '../posts/feed.js';
+import { foldQuotes, isLang, spreadAuthors, translateFeed } from '../posts/feed.js';
 import { deletePost } from '../posts/publish.js';
 import { DAYS_TO_FOLLOW } from '../rules/follow.js';
 import { evaluate, parseSession } from '../rules/humanCheck.js';
@@ -44,6 +44,7 @@ const isReason = (v: unknown): v is ReportReason => REPORT_REASONS.includes(v as
  *   GET    /feed?tab=all|latest|following&author=<id>&lang=ko|en&cursor=<next>
  *          "all" is the 추천 order; author pages, "latest" and "following" are newest first
  *   GET    /posts/{id}?lang=      PUT|DELETE /posts/{id}/bookmark    GET /bookmarks?cursor=
+ *   GET    /posts/{id}/quotes?lang=&cursor=   the 퍼가기 lines on a post, newest first
  *   GET    /search/users?q=       GET /search/posts?q=&lang=
  *   GET    /me/export             everything stored about the reader, as JSON
  *   GET    /me/human-check?lang=  POST /me/human-check { text, session }
@@ -65,7 +66,12 @@ export const apiHandler = (deps: Deps) => safely(async (event: Event) => {
   const q = event.queryStringParameters ?? {};
   const lang = isLang(q.lang) ? q.lang : 'en';
   const shown = async (posts: FeedPost[]) =>
-    (await translateFeed(deps, posts, lang)).map((p) => ({ ...p, photoUrl: photoUrl(p.photoKey) }));
+    (await translateFeed(deps, posts, lang)).map((p) => ({
+      ...p,
+      photoUrl: photoUrl(p.photoKey),
+      ...(p.quoteOf ? { quoteOf: { ...p.quoteOf, photoUrl: photoUrl(p.quoteOf.photoKey) } } : {}),
+      ...(p.quotedBy ? { quotedBy: p.quotedBy.map((q) => ({ ...q, photoUrl: photoUrl(q.photoKey) })) } : {}),
+    }));
 
   /**
    * Activity that looks automated must pass a typing check first (428). Then
@@ -87,12 +93,22 @@ export const apiHandler = (deps: Deps) => safely(async (event: Event) => {
         const offset = cursor && /^\d{1,6}$/.test(cursor) ? Number(cursor) : 0;
         const posts = await repo.feed(me, { following: false, ranked: true, offset, limit: PAGE_SIZE });
         return json(200, {
-          items: await shown(spreadAuthors(posts)),
+          items: await shown(foldQuotes(spreadAuthors(posts))),
           next: posts.length === PAGE_SIZE ? String(offset + PAGE_SIZE) : null,
         });
       }
       const before = cursor && !Number.isNaN(Date.parse(cursor)) ? cursor : undefined;
       const posts = await repo.feed(me, { following, authorId: q.author, before, limit: PAGE_SIZE });
+      const last = posts.at(-1);
+      // Author pages show every line the author wrote; the shared feeds fold repeats.
+      const page = q.author === undefined ? foldQuotes(posts) : posts;
+      return json(200, { items: await shown(page), next: posts.length === PAGE_SIZE && last ? last.createdAt : null });
+    }
+
+    case 'GET /posts/{id}/quotes': {
+      if (!isUuid(id)) return json(400, { error: 'bad_request' });
+      const before = q.cursor && !Number.isNaN(Date.parse(q.cursor)) ? q.cursor : undefined;
+      const posts = await repo.quotes(me, id, { before, limit: PAGE_SIZE });
       const last = posts.at(-1);
       return json(200, { items: await shown(posts), next: posts.length === PAGE_SIZE && last ? last.createdAt : null });
     }

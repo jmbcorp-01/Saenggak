@@ -20,7 +20,8 @@ export type ModerationReason =
   | 'classifier_declined';
 
 export interface ContentFilter {
-  moderate(text: string): Promise<ModerationVerdict>;
+  /** [quoting] is the post a 퍼가기 line is written on; the line is judged as a reaction to it. */
+  moderate(text: string, opts?: { quoting?: string }): Promise<ModerationVerdict>;
   /** Name and bio: only abuse is blocked, since they need not be thoughts. */
   moderateProfile(profile: { name: string; bio: string }): Promise<boolean>;
 }
@@ -74,6 +75,8 @@ export interface NewPost {
   embedding?: number[];
   session: TypingSession;
   issues: string[];
+  /** A 퍼가기 line on this post (rules/quote.ts). */
+  quoteOf?: string;
 }
 
 export interface FeedPost {
@@ -96,6 +99,45 @@ export interface FeedPost {
   authorLevel: number;
   /** When the author last published, for the recent-writing ring. */
   authorLastPostAt: string | null;
+  /** Present on a 퍼가기 line. */
+  kind?: 'quote';
+  /** The post a 퍼가기 line carries; null when it was deleted or the reader can't see it. */
+  quoteOf?: QuotedPost | null;
+  /** Up to 3 people who quoted this post, people the reader follows first. Never a count. */
+  quotedBy?: Quoter[];
+  /** The reader already quoted this post. */
+  quotedByMe?: boolean;
+  /** Only on the reader's own posts: how many quoted it, and how many in the last day. */
+  quoteCount?: number;
+  quotesLastDay?: number;
+}
+
+export interface QuotedPost {
+  id: string;
+  authorId: string;
+  authorHandle: string;
+  authorName: string;
+  photoKey: string | null;
+  body: string;
+  lang: string;
+  createdAt: string;
+  /** Set by the feed when the post is in another language than the reader's. */
+  translation?: { lang: string; body: string } | null;
+}
+
+export interface Quoter {
+  id: string;
+  handle: string;
+  name: string;
+  photoKey: string | null;
+}
+
+/** What a 퍼가기 needs to know about the post it would carry. */
+export interface QuoteTarget {
+  authorId: string;
+  body: string;
+  kind: 'post' | 'quote';
+  quotedByMe: boolean;
 }
 
 /** A person found by search. */
@@ -150,6 +192,7 @@ export interface PostState {
   body: string;
   status: 'published' | 'blocked';
   empathyCount: number;
+  kind?: 'post' | 'quote';
 }
 
 export interface PostUpdate {
@@ -218,6 +261,10 @@ export interface Repository {
   feed(viewerId: string, opts: FeedOptions): Promise<FeedPost[]>;
 
   postState(postId: string): Promise<PostState | null>;
+  /** A published post the viewer can see (no block either way), for a 퍼가기 on it. */
+  quoteTarget(viewerId: string, postId: string): Promise<QuoteTarget | null>;
+  /** Published 퍼가기 lines on a post that the viewer can see, newest first. */
+  quotes(viewerId: string, postId: string, opts: { before?: string; limit: number }): Promise<FeedPost[]>;
   /**
    * Replaces the text if the post is still the author's, published and has no
    * 공감. Clears its translations and first-used phrases. False if not updated.
@@ -409,14 +456,14 @@ export interface NewReport {
 
 export interface Notification {
   /** 'post': someone whose bell the reader turned on wrote a new post. */
-  kind: 'empathy' | 'follow' | 'post';
+  kind: 'empathy' | 'follow' | 'post' | 'quote';
   at: string;
   actorId: string;
   actorHandle: string;
   actorName: string;
   actorPhotoKey: string | null;
   postId: string | null;
-  /** The start of the post that got 공감. */
+  /** The start of the post that got 공감, or of the 퍼가기 line. */
   excerpt: string | null;
 }
 

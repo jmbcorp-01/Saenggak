@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../core/quote_rules.dart';
 import '../core/weighted_length.dart';
 import '../core/typing_session.dart';
 import '../models/admin.dart';
@@ -433,6 +434,56 @@ class DemoBackend implements Backend {
 
   @override
   Future<void> delete(String postId) async => _posts.removeWhere((p) => p.id == postId && p.isMine);
+
+  @override
+  Future<Rejected?> quote(String postId, {required String text, required TypingSession session}) async {
+    if (wantsHumanCheck) return const Rejected(RejectReason.humanCheck);
+    final i = _posts.indexWhere((p) => p.id == postId);
+    if (i < 0) return const Rejected(RejectReason.notFound);
+    final target = _posts[i];
+    if (target.isQuote || target.isMine) return const Rejected(RejectReason.notQuotable);
+    if (target.quotedByMe) return const Rejected(RejectReason.alreadyQuoted);
+    final line = QuoteRules.tidy(text);
+    switch (QuoteRules.check(line, target.body)) {
+      case QuoteVerdict.tooShort:
+        return const Rejected(RejectReason.quoteTooShort);
+      case QuoteVerdict.tooLong:
+        return const Rejected(RejectReason.quoteTooLong);
+      case QuoteVerdict.copied:
+        return const Rejected(RejectReason.quoteCopied);
+      case QuoteVerdict.ok:
+    }
+    _posts[i] = target.copyWith(
+      quotedByMe: true,
+      quotedBy: [
+        Quoter(id: _me.id, handle: _me.handle, name: _me.displayName, photoUrl: _me.photoUrl),
+        ...target.quotedBy.take(2),
+      ],
+    );
+    _posts.insert(
+      0,
+      Post(
+        id: 'local-${_next++}',
+        authorId: _me.id,
+        authorName: _me.displayName,
+        authorHandle: _me.handle,
+        authorPhotoUrl: _me.photoUrl,
+        body: line,
+        lang: RegExp('[가-힣]').hasMatch(line) ? 'ko' : 'en',
+        createdAt: _clock(),
+        typingTime: session.activeDuration,
+        empathyCount: 0,
+        isMine: true,
+        isQuote: true,
+        quoteOf: QuotedPost.of(target),
+      ),
+    );
+    return null;
+  }
+
+  @override
+  Future<FeedPage> quotes(String postId, {required String lang, String? before}) async =>
+      FeedPage([for (final p in _posts) if (p.isQuote && p.quoteOf?.id == postId) p], null);
 
   @override
   Future<void> follow(String userId) async {

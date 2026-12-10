@@ -2,7 +2,7 @@
  * The words of a push alert. Events of one kind that arrived in the same
  * minute go out as one alert, so ten 공감 make one buzz, not ten.
  */
-export type PushKind = 'empathy' | 'follow' | 'post';
+export type PushKind = 'empathy' | 'follow' | 'post' | 'quote';
 
 /** New events of one kind for one person since the last run. */
 export interface PushBatch {
@@ -59,6 +59,14 @@ function words(b: PushBatch): PushMessage {
           : others > 0 ? `${name} and ${others} ${others === 1 ? 'other' : 'others'} followed you` : `${name} followed you`,
         body: ko ? '누가 내 생각을 읽고 있는지 보세요.' : 'See who is reading your thoughts.',
         data: others > 0 ? { kind: 'follow' } : { kind: 'follow', userId: b.actorId },
+      };
+    case 'quote':
+      return {
+        title: ko
+          ? others > 0 ? `${name}님 외 ${others}명이 내 생각을 퍼갔어요` : `${name}님이 내 생각을 퍼갔어요`
+          : others > 0 ? `${name} and ${others} ${others === 1 ? 'other' : 'others'} passed on your thought` : `${name} passed on your thought`,
+        body: excerpt,
+        data: others > 0 || !b.postId ? { kind: 'quote' } : { kind: 'quote', postId: b.postId },
       };
     case 'post':
       return {

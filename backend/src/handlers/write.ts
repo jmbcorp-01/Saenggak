@@ -1,6 +1,14 @@
 import { isLang } from '../posts/feed.js';
 import { savePhoto, type PhotoDeps } from '../posts/photo.js';
-import { editPost, publishPost, WRITES_PER_HOUR, type EditResult, type PublishDeps } from '../posts/publish.js';
+import {
+  editPost,
+  publishPost,
+  publishQuote,
+  WRITES_PER_HOUR,
+  type EditResult,
+  type PublishDeps,
+  type QuoteResult,
+} from '../posts/publish.js';
 import { DAYS_TO_FOLLOW } from '../rules/follow.js';
 import { needsHumanCheck } from '../rules/risk.js';
 import { normalizeHandle, profileProblem } from '../rules/signUp.js';
@@ -13,7 +21,7 @@ import { isUuid, json, parseBody, safely, userId, validTimeZone, type Event } fr
 
 /**
  * Every route that calls the content filter:
- *   POST  /posts       { text, session }
+ *   POST  /posts       { text, session, quoteOf? }  quoteOf makes it a 퍼가기 line (rules/quote.ts)
  *   PATCH /posts/{id}  { text, session }
  *   PUT   /me          { handle, displayName, bio, locale, timeZone }
  *   PUT   /me/photo    { jpeg: base64, source?: 'camera' | 'album' }  a camera photo must be one clear face
@@ -45,6 +53,11 @@ export const writeHandler = (deps: WriteDeps) =>
     // Posting that looks automated (bursts, or posts that keep scoring as
     // copied) waits for a passed typing check.
     if (activity && needsHumanCheck(activity)) return json(428, { error: 'human_check' });
+
+    if (event.routeKey === 'POST /posts' && body.quoteOf !== undefined) {
+      if (!isUuid(body.quoteOf)) return json(400, { error: 'bad_request' });
+      return quoteResponse(deps, await publishQuote(deps, { ...input, quoteOf: body.quoteOf }), me);
+    }
 
     let result: EditResult;
     if (event.routeKey === 'PATCH /posts/{id}') {
@@ -87,6 +100,34 @@ export const writeHandler = (deps: WriteDeps) =>
         });
     }
   });
+
+async function quoteResponse(deps: PublishDeps, result: QuoteResult, me: string) {
+  switch (result.kind) {
+    case 'invalid_quote':
+      return json(422, { error: 'invalid_quote', verdict: result.verdict });
+    case 'not_human':
+      return json(422, { error: 'not_human', issues: result.issues });
+    case 'blocked':
+      return json(422, { error: 'blocked', reason: result.reason, followUnlocked: result.followUnlocked });
+    case 'not_found':
+      return json(404, { error: 'not_found' });
+    case 'self':
+      return json(400, { error: 'self' });
+    case 'not_quotable':
+      return json(400, { error: 'not_quotable' });
+    case 'already_quoted':
+      return json(409, { error: 'already_quoted' });
+    case 'profile_required':
+      return json(409, { error: 'profile_required' });
+    case 'rate_limited':
+      return json(429, { error: 'rate_limited' });
+    case 'filter_unavailable':
+      return json(503, { error: 'filter_unavailable' });
+    case 'quoted':
+      await deps.repo.recordAction(me, 'post');
+      return json(201, { id: result.postId, typingMs: result.typingMs, quote: true });
+  }
+}
 
 /** Name and bio are seen by everyone, so a change to them goes through the filter too. */
 async function saveProfile({ repo, filter }: PublishDeps, event: Event) {

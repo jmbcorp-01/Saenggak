@@ -8,6 +8,7 @@ import '../theme/tokens.dart';
 import 'avatar.dart';
 import 'pressable.dart';
 import 'paged_post_body.dart';
+import 'quote_ui.dart';
 
 export 'avatar.dart';
 
@@ -90,6 +91,9 @@ class PostTile extends StatefulWidget {
     this.onCopyLink,
     this.onShareCard,
     this.onShareExclude,
+    this.onQuote,
+    this.onOpenQuoted,
+    this.onOpenQuotes,
   });
 
   final Post post;
@@ -122,6 +126,16 @@ class PostTile extends StatefulWidget {
   /// Shown on the reader's own posts while they let Saenggak's accounts show
   /// their writing: keeps this one out, or lets it back in.
   final VoidCallback? onShareExclude;
+
+  /// Opens the 퍼가기 sheet. Null when the reader may not pass this post on
+  /// (their own, or a line carrying their own post).
+  final VoidCallback? onQuote;
+
+  /// Opens the post a 퍼가기 line carries.
+  final VoidCallback? onOpenQuoted;
+
+  /// Opens the lines people added to this post (and, on the reader's own post, its numbers).
+  final VoidCallback? onOpenQuotes;
 
   @override
   State<PostTile> createState() => _PostTileState();
@@ -293,6 +307,20 @@ class _PostTileState extends State<PostTile> {
                         ),
                       ],
                     ),
+                  if (post.isQuote)
+                    Padding(
+                      padding: const EdgeInsets.only(top: SgSpace.sm, right: SgSpace.sm),
+                      child: QuotedCard(quoted: post.quoteOf, now: widget.now, onTap: widget.onOpenQuoted),
+                    ),
+                  if (post.quotedBy.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: SgSpace.sm, right: SgSpace.sm),
+                      child: QuotedByRow(
+                        key: ValueKey('quoted-by-${post.id}'),
+                        quoters: post.quotedBy,
+                        onTap: widget.onOpenQuotes,
+                      ),
+                    ),
                   Padding(
                     padding: const EdgeInsets.only(right: SgSpace.sm),
                     child: Row(
@@ -301,11 +329,29 @@ class _PostTileState extends State<PostTile> {
                         // The hover circle reaches past the text edge so the icon lines up with it.
                         Transform.translate(
                           offset: const Offset(-6, 0),
-                          child: EmpathyButton(
-                            key: ValueKey('empathy-${post.id}'),
-                            active: post.empathizedByMe,
-                            count: post.empathyCount,
-                            onTap: post.isMine ? null : widget.onEmpathy,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              EmpathyButton(
+                                key: ValueKey('empathy-${post.id}'),
+                                active: post.empathizedByMe,
+                                count: post.empathyCount,
+                                onTap: post.isMine ? null : widget.onEmpathy,
+                              ),
+                              const SizedBox(width: SgSpace.md),
+                              if (widget.onQuote != null)
+                                QuoteButton(
+                                  key: ValueKey('quote-${post.id}'),
+                                  done: post.quoteTarget?.quoted ?? false,
+                                  onTap: widget.onQuote,
+                                )
+                              else if (post.isMine && (post.quoteCount ?? 0) > 0)
+                                MyQuoteCount(
+                                  key: ValueKey('my-quotes-${post.id}'),
+                                  count: post.quoteCount!,
+                                  onTap: widget.onOpenQuotes,
+                                ),
+                            ],
                           ),
                         ),
                         TypingTimeLabel(duration: post.typingTime),

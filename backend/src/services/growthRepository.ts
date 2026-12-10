@@ -22,7 +22,7 @@ import { AuroraRepository } from './repository.js';
 import { cleanAppVersions, NO_RULE, type AppVersions } from '../rules/appVersion.js';
 
 /** A post Saenggak may show outside the app: p = posts, u = its writer. */
-const SHAREABLE = `p.status = 'published' AND NOT p.share_excluded AND u.share_ok AND u.suspended_at IS NULL`;
+const SHAREABLE = `p.status = 'published' AND p.kind = 'post' AND NOT p.share_excluded AND u.share_ok AND u.suspended_at IS NULL`;
 /** The writer's name, unless they chose to be shown without it. */
 const SHOWN_NAME = `CASE WHEN u.share_anonymous THEN NULL ELSE u.display_name END`;
 /** A post scoring this low reads as copied or empty, so it is never featured. */
