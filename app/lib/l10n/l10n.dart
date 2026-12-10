@@ -31,14 +31,25 @@ class AppLang extends ValueNotifier<String> {
   }
 
   /// Reads the saved choice. Leaves the device language if there is none.
+  ///
+  /// The keychain (iOS) or encrypted storage (Android) can refuse a read
+  /// right at launch, for example when the app is started from the store or
+  /// woken in the background. A refused read is tried again before the
+  /// device language is used, and the account's saved language still
+  /// corrects it once the profile arrives (see AppState.loadMe).
   Future<void> load() async {
-    try {
-      final saved = await _storage.read(key: _key);
-      if (supportedLangs.contains(saved)) {
-        value = saved!;
-        chosen = true;
+    for (var attempt = 0; attempt < 3; attempt++) {
+      try {
+        final saved = await _storage.read(key: _key);
+        if (supportedLangs.contains(saved)) {
+          value = saved!;
+          chosen = true;
+        }
+        return;
+      } catch (_) {
+        await Future<void>.delayed(Duration(milliseconds: 150 * (attempt + 1)));
       }
-    } catch (_) {}
+    }
   }
 
   /// The device language changed; follow it unless the person chose one.
