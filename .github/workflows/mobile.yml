@@ -89,7 +89,9 @@ jobs:
 
   ios:
     if: ${{ !inputs.make_android_key }}
-    runs-on: macos-26
+    # Apple requires uploads built with the iOS 27 SDK (Xcode 27) from April 2027.
+    # The xcode-27 image runs macOS 27 with Xcode 27.x as its default.
+    runs-on: xcode-27
     defaults:
       run:
         working-directory: app
@@ -104,6 +106,8 @@ jobs:
           flutter-version: 3.50.1
           channel: stable
           cache: true
+      - name: Show Xcode and iOS SDK
+        run: xcodebuild -version && xcrun --sdk iphoneos --show-sdk-version
       - run: flutter pub get
       - name: Build without signing
         run: >-
