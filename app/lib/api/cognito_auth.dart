@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 
 import '../l10n/l10n.dart';
 import 'config.dart';
+import 'native_client.dart';
 import 'token_store.dart';
 
 /// Opens [url] in the system's sign-in browser and returns the address it
@@ -31,7 +32,7 @@ class CognitoAuth {
     TokenStore? store,
     WebAuthenticator? browser,
     Uri? redirect,
-  }) : _client = client ?? http.Client(),
+  }) : _client = client ?? platformHttpClient(),
        _clock = clock ?? DateTime.now,
        _store = store ?? MemoryTokenStore(),
        _browser = browser ?? _systemBrowser,

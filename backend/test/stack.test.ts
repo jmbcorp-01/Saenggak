@@ -233,7 +233,10 @@ describe('SaenggakStack', () => {
     );
     withSignIn.hasResourceProperties('AWS::Cognito::UserPoolDomain', {
       Domain: 'auth.saenggak.app',
-      CustomDomainConfig: { CertificateArn: 'arn:aws:acm:us-east-1:123456789012:certificate/auth' },
+      CustomDomainConfig: {
+        CertificateArn: 'arn:aws:acm:us-east-1:123456789012:certificate/auth',
+        SecurityPolicy: 'TLS_V1_2_2021',
+      },
     });
     withSignIn.hasResourceProperties('AWS::Cognito::UserPoolIdentityProvider', { ProviderName: 'Google', ProviderType: 'Google' });
     withSignIn.hasResourceProperties('AWS::Cognito::UserPoolIdentityProvider', {
