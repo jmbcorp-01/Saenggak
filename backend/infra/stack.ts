@@ -108,6 +108,15 @@ export class SaenggakStack extends Stack {
           },
         })
       : undefined;
+    // Post-quantum (ML-KEM) key exchange on the sign-in pages for every client
+    // that offers it, with TLS 1.2 kept for older phones. The CDK construct has
+    // no option for this yet.
+    if (authDomain) {
+      (authDomain.node.defaultChild as cognito.CfnUserPoolDomain).addPropertyOverride(
+        'CustomDomainConfig.SecurityPolicy',
+        'TLS_V1_2_2021',
+      );
+    }
     // People in this group can use the admin pages. Add someone with
     // aws cognito-idp admin-add-user-to-group (see deploy/README.md).
     new cognito.CfnUserPoolGroup(this, 'Admins', {

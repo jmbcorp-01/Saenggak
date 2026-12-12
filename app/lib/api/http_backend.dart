@@ -15,12 +15,13 @@ import '../models/social.dart';
 import '../models/video.dart';
 import 'backend.dart';
 import 'cognito_auth.dart';
+import 'native_client.dart';
 
 /// The Saenggak API on AWS. Every request carries the Cognito access token.
 class HttpBackend implements Backend {
   HttpBackend({required String baseUrl, required this.auth, http.Client? client})
     : _base = Uri.parse(baseUrl.endsWith('/') ? baseUrl : '$baseUrl/'),
-      _client = client ?? http.Client();
+      _client = client ?? platformHttpClient();
 
   final Uri _base;
   final CognitoAuth auth;

@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 
+import 'native_client.dart';
+
 /// Server settings. Mobile builds get them at build time:
 ///   flutter run --dart-define=API_URL=https://... \
 ///     --dart-define=COGNITO_REGION=us-east-1 --dart-define=COGNITO_CLIENT_ID=...
@@ -42,7 +44,7 @@ class ApiConfig {
   static Future<ApiConfig> load({http.Client? client, bool web = kIsWeb}) async {
     if (!fromEnvironment.isDemo || !web) return fromEnvironment;
     try {
-      final res = await (client ?? http.Client())
+      final res = await (client ?? platformHttpClient())
           .get(Uri.base.resolve('/config.json'))
           .timeout(const Duration(seconds: 5));
       if (res.statusCode != 200) return fromEnvironment;
