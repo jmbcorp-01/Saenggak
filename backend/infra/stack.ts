@@ -200,8 +200,9 @@ export class SaenggakStack extends Stack {
     const growth = fn('growth', 10);
     // Pages for people not signed in: invite landing, shareable posts, sitemap.
     const publicPages = fn('public', 10);
-    // The promo agent (src/growth/agent.ts). Posting waits on Meta between steps.
-    const promoAgent = fn('promoAgent', 300);
+    // The promo agent (src/growth/agent.ts). Posting waits on Meta and TikTok between steps,
+    // and one video goes to up to four accounts: Lambda's longest run, 15 minutes.
+    const promoAgent = fn('promoAgent', 900);
     const agentJob = (id: string, schedule: events.Schedule, job: string) =>
       new events.Rule(this, id, {
         schedule,

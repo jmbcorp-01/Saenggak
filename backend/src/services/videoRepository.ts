@@ -28,6 +28,9 @@ const COLUMNS = `v.id::text, v.day::text, v.template, p.name AS persona_name, v.
        (SELECT count(*) FROM signup_sources s WHERE s.code = v.link_code) AS signups`;
 const FROM = `promo_videos v LEFT JOIN personas p ON p.id = v.persona_id`;
 
+/** How long a posting run holds the videos it took. Longer than the job may run (15 minutes). */
+const CLAIM_MINUTES = 20;
+
 const video = (r: Record<string, unknown>): Video => ({
   id: r.id as string,
   day: r.day as string,
@@ -197,12 +200,31 @@ export class AuroraVideoRepository extends AuroraRepository implements VideoStor
   }
 
   async dueVideos(limit: number): Promise<Video[]> {
+    // Claims them: their time moves CLAIM_MINUTES ahead in the same statement, so a run
+    // that starts meanwhile (the hourly job, [지금 올리기], a retry) does not take them too.
+    const claimed = await this.query(
+      `UPDATE promo_videos SET scheduled_for = now() + make_interval(mins => CAST(:mins AS int))
+       WHERE id IN (
+         SELECT id FROM promo_videos WHERE status = 'approved' AND scheduled_for <= now()
+         ORDER BY scheduled_for LIMIT :limit FOR UPDATE SKIP LOCKED
+       )
+       RETURNING id::text`,
+      { limit, mins: CLAIM_MINUTES },
+    );
+    if (claimed.length === 0) return [];
+    const ids = claimed.map((r) => r.id as string);
     const rows = await this.query(
-      `SELECT ${COLUMNS} FROM ${FROM} WHERE v.status = 'approved' AND v.scheduled_for <= now()
-       ORDER BY v.scheduled_for LIMIT :limit`,
-      { limit },
+      `SELECT ${COLUMNS} FROM ${FROM} WHERE v.id = ANY(string_to_array(:ids, ',')::uuid[]) ORDER BY v.scheduled_for`,
+      { ids: ids.join(',') },
     );
     return rows.map(video);
+  }
+
+  async saveVideoProgress(id: string, posted: Record<string, string>): Promise<void> {
+    await this.query(`UPDATE promo_videos SET posted = CAST(:posted AS jsonb) WHERE id = :id::uuid AND status = 'approved'`, {
+      id,
+      posted: JSON.stringify(posted),
+    });
   }
 
   async markVideoPosted(id: string, posted: Record<string, string>, error: string | null): Promise<void> {

@@ -63,6 +63,7 @@ function fakeStore(over: { videos?: Video[]; settings?: AutoSettings; approve?: 
     decide: async (id, admin, d) => (log.push(['decide', id, admin, d]), true),
     mark: async (id, admin, s) => (log.push(['mark', id, s]), true),
     dueVideos: async () => videos,
+    saveVideoProgress: async (id, posted) => void log.push(['progress', id, { ...posted }]),
     markVideoPosted: async (id, posted, error) => void log.push(['posted', id, posted, error]),
     expire: async () => [],
     autoSettings: async () => over.settings ?? DEFAULT_AUTO,
@@ -213,6 +214,34 @@ describe('publishDueVideos', () => {
     expect(report).toEqual({ posted: 0, failed: 1, waiting: 0 });
     expect(yt.calls).toEqual([]);
     expect(log.at(-1)).toEqual(['posted', VID, { youtube: 'old' }, 'instagram: nope']);
+  });
+
+  it('saves each account as soon as it takes the video', async () => {
+    const { store, log } = fakeStore({ videos: [video({ status: 'approved' })] });
+    await publishDueVideos({ store, publishers: [pub('youtube'), pub('tiktok')], settings: DEFAULT_AUTO, site: 'https://saenggak.app' });
+    expect(log.filter((l) => l[0] === 'progress')).toEqual([
+      ['progress', VID, { youtube: 'youtube-1' }],
+      ['progress', VID, { youtube: 'youtube-1', tiktok: 'tiktok-1' }],
+    ]);
+  });
+
+  it('starts no account near the end of the run and leaves the video for the next one', async () => {
+    const { store, log } = fakeStore({ videos: [video({ status: 'approved' })] });
+    const yt = pub('youtube');
+    const tt = pub('tiktok');
+    let left = 400_000;
+    const ytSlow: VideoPublisher = { channel: 'youtube', publishVideo: async (p) => ((left = 100_000), yt.publishVideo(p)) };
+    const report = await publishDueVideos({
+      store,
+      publishers: [ytSlow, tt],
+      settings: DEFAULT_AUTO,
+      site: 'https://saenggak.app',
+      timeLeft: () => left,
+    });
+    expect(report).toEqual({ posted: 0, failed: 0, waiting: 1 });
+    expect(tt.calls).toEqual([]);
+    expect(log.some((l) => l[0] === 'posted')).toBe(false);
+    expect(log.filter((l) => l[0] === 'progress')).toEqual([['progress', VID, { youtube: 'youtube-1' }]]);
   });
 
   it('waits when no chosen account is connected', async () => {
