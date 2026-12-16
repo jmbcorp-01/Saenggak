@@ -9,7 +9,7 @@ project files.
 | --- | --- | --- |
 | 10 writing days, both sides | A follow needs **both** people to have written on 10 days (not in a row). The 10 days are the right to follow *and* to be followed. | `backend/src/rules/follow.ts` |
 | What counts as a day | A day with at least one published post (`kind = 'post'`) by the server's clock. 퍼가기 lines do not count. | `writing_days`, `repository.writingDays` |
-| Losing it | 3 filter-blocked posts in 30 days takes the right away and hides existing follows; another 10 writing days bring it back. | `followUnlocked`, `follow_losses` |
+| Losing it | 3 filter-blocked posts in 30 days takes the right away and hides existing follows; another 10 writing days bring it back. Falling under 10 days by deleting a post locks it too, but is not a loss: the next writing day opens it again. The reader's own profile (`GET /me`) rechecks the right and sends `followDaysLeft`, with `daysToFollow` set to the total at which it opens. | `followUnlocked`, `follow_losses` |
 | Blocks | No follow and no reservation across a block, either way. Blocking ends both. | `socialRepository.block` |
 
 ## 팔로우 예약 (reserving a follow)

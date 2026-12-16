@@ -319,14 +319,14 @@ export class AuroraRepository implements Repository {
     return rows[0]?.lost ? Number(rows[0]?.days ?? 0) : null;
   }
 
-  async setFollowUnlocked(authorId: string, unlocked: boolean): Promise<void> {
+  async setFollowUnlocked(authorId: string, unlocked: boolean, recordLoss = false): Promise<void> {
     const changed = await this.query(
       `UPDATE users SET follow_unlocked = :u
        WHERE id = :a::uuid AND follow_unlocked <> :u RETURNING id`,
       { a: authorId, u: unlocked },
     );
     if (changed.length === 0) return;
-    if (!unlocked) {
+    if (!unlocked && recordLoss) {
       await this.query(`INSERT INTO follow_losses (author_id) VALUES (:a::uuid)`, { a: authorId });
     }
     await this.query(

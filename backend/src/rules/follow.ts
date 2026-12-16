@@ -25,3 +25,14 @@ export function followUnlocked({ writingDays, recentBlocks, daysSinceLoss }: Fol
   if (daysSinceLoss !== null) return daysSinceLoss >= DAYS_TO_FOLLOW;
   return writingDays >= DAYS_TO_FOLLOW;
 }
+
+/**
+ * Writing days still needed before following opens: 0 when it is open, and at
+ * least 1 otherwise. After a loss the count runs from the loss, not from the
+ * first post, so it is never "10 minus all writing days" then.
+ */
+export function followDaysLeft(inputs: FollowInputs): number {
+  if (followUnlocked(inputs)) return 0;
+  const counted = inputs.daysSinceLoss ?? inputs.writingDays;
+  return Math.max(1, DAYS_TO_FOLLOW - counted);
+}

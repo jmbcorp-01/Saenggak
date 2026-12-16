@@ -2,7 +2,7 @@ import { checkLength, tidyPost, type LengthVerdict } from '../rules/weightedLeng
 import { evaluate, parseSession, type HumanCheckIssue, type TypingSession } from '../rules/humanCheck.js';
 import { extractPhrases, pickFirstPhrases, type Phrase } from '../rules/phrases.js';
 import { MAX_COSINE_DISTANCE, summarizeSimilar, type SimilarSummary } from '../rules/similar.js';
-import { BLOCK_WINDOW_DAYS, followUnlocked } from '../rules/follow.js';
+import { BLOCK_WINDOW_DAYS, BLOCKS_TO_LOSE, DAYS_TO_FOLLOW, followDaysLeft, followUnlocked, type FollowInputs } from '../rules/follow.js';
 import { writerLevel } from '../rules/writerLevel.js';
 import {
   NEAR_DUPLICATE_DISTANCE,
@@ -276,14 +276,55 @@ export async function deletePost(repo: Repository, postId: string, authorId: str
   return deleted;
 }
 
-export async function refreshFollow(repo: Repository, authorId: string): Promise<boolean> {
+async function followInputs(repo: Repository, authorId: string): Promise<FollowInputs> {
   const [writingDays, recentBlocks, daysSinceLoss] = await Promise.all([
     repo.writingDays(authorId),
     repo.recentBlocks(authorId, BLOCK_WINDOW_DAYS),
     repo.writingDaysSinceLoss(authorId),
   ]);
-  const unlocked = followUnlocked({ writingDays, recentBlocks, daysSinceLoss });
-  await repo.setFollowUnlocked(authorId, unlocked);
+  return { writingDays, recentBlocks, daysSinceLoss };
+}
+
+/**
+ * Where the reader stands on following, read fresh from their posts, and the
+ * stored flag brought in line when it drifted. Used for the reader's own
+ * profile so the app never shows a stale or negative count.
+ */
+export async function followStanding(
+  repo: Repository,
+  authorId: string,
+  stored: boolean,
+): Promise<{ unlocked: boolean; daysLeft: number }> {
+  const inputs = await followInputs(repo, authorId);
+  const unlocked = followUnlocked(inputs);
+  if (unlocked !== stored) await refreshFollow(repo, authorId);
+  return { unlocked, daysLeft: followDaysLeft(inputs) };
+}
+
+/**
+ * Follow fields for the reader's own profile. daysToFollow is the writing-day
+ * total at which following opens for them, so apps that show
+ * "daysToFollow - writingDays" (1.0.8 and earlier) show the right count, also
+ * after a loss.
+ */
+export async function ownFollowFields(
+  repo: Repository,
+  profile: { id: string; writingDays: number; followUnlocked: boolean },
+): Promise<{ followUnlocked: boolean; daysToFollow: number; followDaysLeft: number }> {
+  const { unlocked, daysLeft } = await followStanding(repo, profile.id, profile.followUnlocked);
+  return {
+    followUnlocked: unlocked,
+    daysToFollow: unlocked ? DAYS_TO_FOLLOW : profile.writingDays + daysLeft,
+    followDaysLeft: daysLeft,
+  };
+}
+
+export async function refreshFollow(repo: Repository, authorId: string): Promise<boolean> {
+  const inputs = await followInputs(repo, authorId);
+  const unlocked = followUnlocked(inputs);
+  // Only filter blocks take the right away (FOLLOW.md). Dropping under 10 days
+  // by deleting a post locks it again but is not a loss to earn back from zero.
+  await repo.setFollowUnlocked(authorId, unlocked, !unlocked && inputs.recentBlocks >= BLOCKS_TO_LOSE);
   // 팔로우 예약 to or from this person become follows once both sides can follow.
   if (unlocked) await repo.fulfillReservations(authorId);
   return unlocked;

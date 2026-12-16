@@ -514,7 +514,7 @@ class _FollowingLocked extends StatelessWidget {
         children: [
           const SymbolMark(size: 48, semanticLabel: null),
           const SizedBox(height: SgSpace.lg),
-          Text(t('{0}일 더 쓰면 팔로우할 수 있어요', [total - days]), style: SgText.title.copyWith(fontSize: 17)),
+          Text(t('{0}일 더 쓰면 팔로우할 수 있어요', [(total - days).clamp(1, total)]), style: SgText.title.copyWith(fontSize: 17)),
           const SizedBox(height: SgSpace.sm),
           Text(t('글을 쓴 날이 {0}일이 되면 팔로우가 열려요. 연속이 아니어도 돼요.', [total]), textAlign: TextAlign.center, style: SgText.small),
         ],

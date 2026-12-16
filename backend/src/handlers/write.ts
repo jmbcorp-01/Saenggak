@@ -2,6 +2,7 @@ import { isLang } from '../posts/feed.js';
 import { savePhoto, type PhotoDeps } from '../posts/photo.js';
 import {
   editPost,
+  ownFollowFields,
   publishPost,
   publishQuote,
   WRITES_PER_HOUR,
@@ -156,7 +157,13 @@ async function saveProfile({ repo, filter }: PublishDeps, event: Event) {
 
 async function myProfile(repo: PublishDeps['repo'], me: string) {
   const profile = await repo.profile(me, me);
-  return { ...profile, photoUrl: photoUrl(profile?.photoKey), daysToFollow: DAYS_TO_FOLLOW, isMe: true };
+  return {
+    ...profile,
+    photoUrl: photoUrl(profile?.photoKey),
+    daysToFollow: DAYS_TO_FOLLOW,
+    ...(profile ? await ownFollowFields(repo, profile) : {}),
+    isMe: true,
+  };
 }
 
 async function putPhoto(deps: WriteDeps, event: Event) {
