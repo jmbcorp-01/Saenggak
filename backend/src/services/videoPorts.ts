@@ -111,8 +111,13 @@ export interface VideoStore {
   decide(id: string, adminId: string, d: VideoDecision & { slot: string }): Promise<boolean>;
   /** Posted by hand, or put back to rendered after a failed post. */
   mark(id: string, adminId: string, status: 'posted' | 'rendered'): Promise<boolean>;
-  /** Approved videos whose time has come. */
+  /**
+   * Approved videos whose time has come, taken for this run: their time moves a few
+   * minutes ahead, so another run starting meanwhile does not post them a second time.
+   */
   dueVideos(limit: number): Promise<Video[]>;
+  /** Keeps what one account already took, while the video is still being posted. */
+  saveVideoProgress(id: string, posted: Record<string, string>): Promise<void>;
   markVideoPosted(id: string, posted: Record<string, string>, error: string | null): Promise<void>;
   /** Briefs never rendered and rendered videos never decided, older than [days]. */
   expire(days: number): Promise<string[]>;

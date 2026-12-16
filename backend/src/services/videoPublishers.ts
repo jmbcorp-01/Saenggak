@@ -205,7 +205,7 @@ export class TikTokInboxPublisher implements VideoPublisher {
    * TikTok takes the file and then processes it on its own. Only after that
    * does the draft reach the account's inbox, so a failure there (a format it
    * won't take, an account it won't send to) would otherwise go unseen.
-   * Checks for about 40 seconds (the job has 5 minutes for up to 5 videos);
+   * Checks for about 40 seconds (the job stops starting accounts near its end);
    * a video still processing then is left to finish.
    */
   private async waitForInbox(token: string, publishId: string): Promise<void> {

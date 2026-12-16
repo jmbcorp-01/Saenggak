@@ -106,6 +106,10 @@ describe.skipIf(!url)('AuroraVideoRepository on Postgres', () => {
     await render(id);
     await repo.decide(id, ADMIN, { approve: true, scheduledFor: '2020-01-01T00:00:00Z', slot: '2026-12-04T12:00:00Z' });
     expect((await repo.dueVideos(5)).map((v) => v.id)).toContain(id);
+    // Taken by that run: one starting meanwhile does not get it again.
+    expect((await repo.dueVideos(5)).map((v) => v.id)).not.toContain(id);
+    await repo.saveVideoProgress(id, { youtube: 'yt1' });
+    expect(await repo.video(id)).toMatchObject({ status: 'approved', posted: { youtube: 'yt1' } });
     await repo.markVideoPosted(id, { youtube: 'yt1' }, 'instagram: 400 bad');
     expect(await repo.video(id)).toMatchObject({ status: 'failed', posted: { youtube: 'yt1' }, error: 'instagram: 400 bad' });
     expect((await repo.dueVideos(5)).map((v) => v.id)).not.toContain(id);

@@ -132,43 +132,69 @@ export function videoCaption(v: Pick<Video, 'caption' | 'linkCode'>, site: strin
   return `${v.caption.trim()}\n\n${site}/i/${v.linkCode}`;
 }
 
+/**
+ * An account can take minutes (Instagram and Threads process the video first), so one
+ * is started only with this much of the job's time left.
+ */
+export const START_MARGIN_MS = 330_000;
+
 /** A title for YouTube: the first line, marked as a Short. */
 export function videoTitle(v: Pick<Video, 'script'>): string {
   const first = v.script.lines[0] ?? v.script.question;
   return `${first.slice(0, 80)} #shorts`;
 }
 
-/** Every hour: posts approved videos whose time has come to the chosen, connected accounts. */
+/**
+ * Every hour, and on [지금 올리기]: posts approved videos whose time has come to the
+ * chosen, connected accounts. Each account's post is saved as soon as it is made, and no
+ * account is started when too little time is left; a video cut short stays approved and
+ * the next run posts only to the accounts it is missing. So a job that runs out of time,
+ * or is run again, never posts the same video twice.
+ */
 export async function publishDueVideos(deps: {
   store: VideoStore;
   publishers: VideoPublisher[];
   settings: AutoSettings;
   /** https://saenggak.app */
   site: string;
+  /** Milliseconds left to this run; no account is started with less than START_MARGIN_MS left. */
+  timeLeft?: () => number;
 }): Promise<{ posted: number; failed: number; waiting: number }> {
   const report = { posted: 0, failed: 0, waiting: 0 };
   const chosen = deps.publishers.filter((p) => deps.settings.channels.includes(p.channel));
-  const due = await deps.store.dueVideos(5);
   if (chosen.length === 0) {
-    report.waiting = due.length;
+    report.waiting = (await deps.store.dueVideos(5)).length;
     return report;
   }
+  const due = await deps.store.dueVideos(5);
   for (const v of due) {
     if (!v.videoKey) continue;
     const posted = { ...v.posted };
     const errors: string[] = [];
+    let cut = false;
     for (const p of chosen) {
       if (posted[p.channel]) continue;
+      if (deps.timeLeft && deps.timeLeft() < START_MARGIN_MS) {
+        cut = true;
+        break;
+      }
       try {
         posted[p.channel] = await p.publishVideo({
           videoUrl: `${deps.site}/${v.videoKey}`,
           caption: videoCaption(v, deps.site),
           title: videoTitle(v),
         });
+        await deps.store.saveVideoProgress(v.id, posted);
       } catch (e) {
         console.error('video publish failed', p.channel, v.id, e);
         errors.push(`${p.channel}: ${e instanceof Error ? e.message : String(e)}`.slice(0, 300));
       }
+    }
+    if (cut) {
+      // Left approved: the next run (after the claim runs out) posts the rest.
+      console.log('video publish cut short', v.id, Object.keys(posted));
+      report.waiting++;
+      continue;
     }
     await deps.store.markVideoPosted(v.id, posted, errors.length ? errors.join('; ') : null);
     if (errors.length) report.failed++;

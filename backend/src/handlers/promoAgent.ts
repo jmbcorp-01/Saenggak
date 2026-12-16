@@ -28,7 +28,10 @@ async function readFrame(key: string): Promise<Uint8Array> {
   return out.Body!.transformToByteArray();
 }
 
-export async function handler(event: { job?: Job; count?: number; result?: RenderResult }): Promise<Record<string, unknown>> {
+export async function handler(
+  event: { job?: Job; count?: number; result?: RenderResult },
+  context?: { getRemainingTimeInMillis(): number },
+): Promise<Record<string, unknown>> {
   const store = new AuroraGrowthRepository();
   const videos = new AuroraVideoRepository();
   const cards = new S3PhotoStore();
@@ -47,6 +50,7 @@ export async function handler(event: { job?: Job; count?: number; result?: Rende
         publishers: videoPublishersFrom(current, async (patch) => tokens.write({ ...(await tokens.read()), ...patch })),
         settings: await videos.autoSettings(),
         site,
+        timeLeft: context ? () => context.getRemainingTimeInMillis() : undefined,
       });
       return { ...report, videos: videoReport };
     }
