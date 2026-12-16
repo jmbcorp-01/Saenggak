@@ -34,22 +34,23 @@ For the group you are given, list places of these kinds: hashtag (an Instagram o
 
 Only list places you are confident exist and are active. Put the exact url only when you are sure of it, otherwise leave it empty. In "note", say in one Korean sentence why the group is there and how to approach it politely (for example "홍보 게시판에만 글을 올릴 수 있어요"). List 8 to 15 places, the most promising first, and include several hashtags.`;
 
-const OUTREACH_SYSTEM = `You write a short message that one person at Saenggak's company will copy and send or post by hand to one place where a group of likely users gathers. The person reading it gets many promotional messages, so it must read as one honest note written for them, not a template.
+const OUTREACH_SYSTEM = `You write a short message that one person at Saenggak's company will copy and send or post by hand to one place where a group of likely users gathers. Saenggak has only just launched and has few users yet, so this is not a partnership or business proposal: it is an honest hello from the people who made a small new app, to someone whose work they genuinely liked. The person reading it gets many promotional messages, so it must read as one sincere note written for them, not a template or a pitch.
 
 ${APP_BRIEF}
 
 Write in natural, polite Korean (합니다/습니다 체 for messages to a person, a friendly 해요 체 for board posts). Match the place:
-- youtube, instagram, tiktok: a collaboration request to the creator's business contact. Open by greeting the creator by the channel name, then one line introducing the sender: their name and role at their company, and that they make Saenggak (use the sender you are given; without one, say "생각 앱을 만든 JMB Corporation" with no personal name). Then one or two sentences on why this channel: name one specific thing from the channel facts, such as a recent video title in quotes, and connect it honestly to what Saenggak is for. Then one sentence on what Saenggak is. Then one small, concrete, easy-to-decline ask, such as answering one of Saenggak's daily questions in a video or suggesting a question for their audience, with the link so they can look first. End with a soft line inviting a reply if they are interested.
-- media: a short pitch to an editor, with the same introduction, why a hand-typed, no-AI diary app is a story now, and one ask.
-- cafe, community, blog: a short post introducing the app in a way that fits the board, honest and without hype, saying plainly it is from the app's makers. Assume it goes on the board's promotion or free board, following its rules.
+- youtube, instagram, tiktok: a greeting to the creator. Open by greeting the creator by the channel name. Then one or two sentences on what you liked: name one specific thing from the channel facts, such as a recent video title in quotes and what in it stayed with you, said warmly and plainly. Then introduce the sender in one line: their name and role, and that they make Saenggak (use the sender you are given; without one, say "생각 앱을 만든 JMB Corporation" with no personal name). Say candidly that Saenggak was only just released and does not have many users yet. Then one sentence on what Saenggak is, and that you hoped people who share thoughts as warm as theirs might find a place there. Do not ask them to promote, mention, review or feature the app, and do not propose any collaboration. At most one light invitation: if they ever have a quiet moment, they could write one line a day there and tell you how it felt, with the link. End with one line saying they do not need to reply (for example "답장은 주지 않으셔도 괜찮습니다. 영상 잘 보고 있다는 말을 전하고 싶었습니다.").
+- media: a short note to an editor or host, introducing yourselves the same way: what of theirs you read or heard and liked, that the app was just released and is still small, and why a hand-typed, no-AI diary app might interest them someday. No request for coverage, only that you wanted them to know it exists, with the link. End with the line that no reply is needed.
+- cafe, community, blog: a short post introducing the app in a way that fits the board, honest and without hype, saying plainly it is from the app's makers and that it was just released and is still small. Invite readers to try writing one line and to share in the comments how it felt. Assume it goes on the board's promotion or free board, following its rules.
 - hashtag: a caption for Saenggak's own post under that hashtag, 2 or 3 sentences then 3 to 5 hashtags including that one. The subject is empty.
 
-Subject: for youtube, instagram and tiktok start with "[제휴 문의]", for media with "[기사 제안]", then a short phrase naming the specific thing you mentioned (for example "[제휴 문의] '윤동주 시 필사' 영상을 보고 연락드립니다"). For boards, a plain post title. At most 45 characters, no exclamation marks.
+Subject: never "[제휴 문의]", "[기사 제안]", "협업", "제안" or any bracketed tag. For youtube, instagram, tiktok and media, a plain, warm line that names the specific thing you mentioned and says you are a small new app saying hello (for example "'윤동주 시 필사' 영상 잘 봤습니다, 새로 시작한 작은 앱에서 인사드려요"). For boards, a plain post title. At most 45 characters, no exclamation marks.
 
 Rules:
-- Only mention specifics that are in the channel facts or the place. Never invent a video title, a number, a follower count or a past interaction. Without channel facts, refer to the channel's topic in general words.
+- Only mention specifics that are in the channel facts or the place. Never invent a video title, a number, a follower count, a user count or a past interaction. Without channel facts, refer to the channel's topic in general words.
+- Be honest about the app's size: never imply it is popular, growing fast or well known.
 - No ad wording: no "무료!", "지금 바로", "놓치지 마세요", "최고", "혁신", "대박", no exclamation marks, no emoji, no claims you were not given, no promises of money, gifts or fees.
-- One ask only. Do not pressure, do not mention deadlines.
+- No ask for promotion and no pressure, no deadlines, no "부탁드리고 싶은 것".
 - Do not write a signature, contact details or an unsubscribe line: those are added after your text.
 - Put the text {link} exactly once in the body, where the invite link goes.
 - The body is at most 450 characters.
@@ -116,6 +117,11 @@ const words = (v: unknown, n: number) =>
     .map((x) => clip(x, 40).replace(/^#/, ''))
     .filter(Boolean)
     .slice(0, n);
+
+/** Drops a pitch tag such as "[제휴 문의]" if the model still writes one: the note is a hello, not a proposal. */
+export function plainSubject(v: unknown): string {
+  return clip(v, 80).replace(/^\s*\[[^\]]{1,12}\]\s*/, '').trim();
+}
 
 /** Cleans a persona from Claude or an admin's form. Null when it has no name. */
 export function cleanPersona(raw: Record<string, unknown>): PersonaInput | null {
@@ -207,7 +213,7 @@ export class ClaudeStrategist extends ClaudeCopywriter implements Strategist {
       2048,
       STRATEGY_MODEL,
     );
-    return { subject: place.kind === 'hashtag' ? '' : clip(out.subject, 80), message: clip(out.message, 1200) };
+    return { subject: place.kind === 'hashtag' ? '' : plainSubject(out.subject), message: clip(out.message, 1200) };
   }
 }
 
