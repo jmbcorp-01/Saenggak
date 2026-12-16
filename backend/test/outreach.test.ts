@@ -14,7 +14,7 @@ import type {
   Strategist,
 } from '../src/services/outreachPorts.js';
 import { channelOf } from '../src/services/outreachPorts.js';
-import { cleanPersona, safeUrl } from '../src/services/strategist.js';
+import { cleanPersona, plainSubject, safeUrl } from '../src/services/strategist.js';
 import type { AdminRepository } from '../src/services/ports.js';
 import type { GrowthAdmin } from '../src/services/growthPorts.js';
 
@@ -218,13 +218,19 @@ describe('outreach flows', () => {
     expect(await draftOutreach({ store, strategist: strategist(), site: '' }, 'nope')).toBeNull();
   });
 
+  it('keeps the subject a plain hello, without a pitch tag', () => {
+    expect(plainSubject("[제휴 문의] '시 필사' 영상 잘 봤습니다")).toBe("'시 필사' 영상 잘 봤습니다");
+    expect(plainSubject('  [기사 제안]  손으로 쓰는 일기 앱')).toBe('손으로 쓰는 일기 앱');
+    expect(plainSubject("'시 필사' 영상 잘 봤습니다")).toBe("'시 필사' 영상 잘 봤습니다");
+  });
+
   it('signs a direct message in code and says how to opt out', () => {
     const me = { name: '홍길동', role: '대표', company: 'JMB Corporation', email: 'hello@saenggak.app' };
-    const text = { subject: "[제휴 문의] '시 필사' 영상을 보고 연락드립니다", message: '필사하는 밤님, 안녕하세요. {link}' };
+    const text = { subject: "'시 필사' 영상 잘 봤습니다, 새로 시작한 작은 앱에서 인사드려요", message: '필사하는 밤님, 안녕하세요. {link}' };
     const d = composeDraft('youtube', text, 'https://saenggak.app/i/o-abc', me);
     expect(d).toBe(
       [
-        "제목: [제휴 문의] '시 필사' 영상을 보고 연락드립니다",
+        "제목: '시 필사' 영상 잘 봤습니다, 새로 시작한 작은 앱에서 인사드려요",
         '필사하는 밤님, 안녕하세요. https://saenggak.app/i/o-abc',
         '홍길동 드림\n대표 · JMB Corporation (생각 Saenggak)\nhello@saenggak.app · saenggak.app',
         '채널 정보에 공개된 비즈니스 연락처로 한 번만 보내드렸습니다. 원하지 않으시면 "수신 거부"라고만 회신해 주세요. 다시 연락드리지 않겠습니다.',
