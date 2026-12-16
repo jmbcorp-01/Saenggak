@@ -3,7 +3,7 @@ import type { RDSDataClient } from '@aws-sdk/client-rds-data';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadMigrations, migrate, type MigrationDb } from '../src/db/migrate.js';
-import { deletePost, editPost, publishPost, publishQuote } from '../src/posts/publish.js';
+import { deletePost, editPost, ownFollowFields, publishPost, publishQuote } from '../src/posts/publish.js';
 import { MAX_COSINE_DISTANCE } from '../src/rules/similar.js';
 import { AuroraAdminRepository } from '../src/services/adminRepository.js';
 import { AuroraRepository } from '../src/services/repository.js';
@@ -262,6 +262,24 @@ describe.skipIf(!url)('AuroraRepository on Postgres', () => {
 
     await repo.unfollow(A, B);
     expect(await repo.feed(A, { following: true, limit: 30 })).toEqual([]);
+
+    // Falling under 10 days by deleting a post locks again, but is not a loss:
+    // the next writing day opens it, it does not start a new count of 10.
+    const [seed] = (await client.query(`SELECT id::text FROM posts WHERE author_id = $1 AND local_date = '2026-10-01'`, [A])).rows;
+    expect(await deletePost(repo, seed.id, A)).toBe(true);
+    expect((await repo.profile(A, A))?.followUnlocked).toBe(false);
+    expect(await repo.writingDaysSinceLoss(A)).toBeNull();
+    expect(await ownFollowFields(repo, { id: A, writingDays: 9, followUnlocked: false })).toEqual({
+      followUnlocked: false,
+      daysToFollow: 10,
+      followDaysLeft: 1,
+    });
+    // B lost it to blocks: the count runs from the loss, and the app is told so.
+    expect(await ownFollowFields(repo, { id: B, writingDays: 10, followUnlocked: false })).toEqual({
+      followUnlocked: false,
+      daysToFollow: 20,
+      followDaysLeft: 10,
+    });
   });
 
   it('swaps the profile photo and returns the old key', async () => {

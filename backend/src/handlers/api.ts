@@ -1,5 +1,5 @@
 import { foldQuotes, isLang, spreadAuthors, translateFeed } from '../posts/feed.js';
-import { deletePost } from '../posts/publish.js';
+import { deletePost, ownFollowFields } from '../posts/publish.js';
 import { DAYS_TO_FOLLOW } from '../rules/follow.js';
 import { evaluate, parseSession } from '../rules/humanCheck.js';
 import { CHECK_PHRASES, isCheckPhrase, needsHumanCheck, type ActionKind } from '../rules/risk.js';
@@ -196,6 +196,7 @@ export const apiHandler = (deps: Deps) => safely(async (event: Event) => {
         ...profile,
         photoUrl: photoUrl(profile.photoKey),
         daysToFollow: DAYS_TO_FOLLOW,
+        ...(target === me ? await ownFollowFields(repo, profile) : {}),
         isMe: target === me,
         // Only the reader learns this about themselves; it shows the admin pages' entry.
         ...(target === me ? { isAdmin: isAdmin(event) } : {}),

@@ -254,7 +254,8 @@ export interface Repository {
   /** Blocked posts in the window, not counting ones the filter declined to judge. */
   recentBlocks(authorId: string, windowDays: number): Promise<number>;
   writingDaysSinceLoss(authorId: string): Promise<number | null>;
-  setFollowUnlocked(authorId: string, unlocked: boolean): Promise<void>;
+  /** recordLoss: the right was taken by filter blocks, so it comes back only after 10 more writing days. */
+  setFollowUnlocked(authorId: string, unlocked: boolean, recordLoss?: boolean): Promise<void>;
 
   /** Adds or removes the user's empathy; returns the new state and count. */
   toggleEmpathy(postId: string, userId: string): Promise<{ empathized: boolean; count: number } | null>;

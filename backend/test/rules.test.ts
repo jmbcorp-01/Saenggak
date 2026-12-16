@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkLength, lineCount, tidyPost, weightedLength } from '../src/rules/weightedLength.js';
 import { activeDurationMs, evaluate, parseSession } from '../src/rules/humanCheck.js';
-import { followUnlocked } from '../src/rules/follow.js';
+import { followDaysLeft, followUnlocked } from '../src/rules/follow.js';
 import { cosineSimilarity, MAX_COSINE_DISTANCE, summarizeSimilar } from '../src/rules/similar.js';
 import { humanSession } from './helpers.js';
 import { cleanAppVersions, compareVersions } from '../src/rules/appVersion.js';
@@ -78,6 +78,14 @@ describe('follow permission', () => {
     expect(followUnlocked({ writingDays: 40, recentBlocks: 3, daysSinceLoss: 0 })).toBe(false);
     expect(followUnlocked({ writingDays: 40, recentBlocks: 0, daysSinceLoss: 9 })).toBe(false);
     expect(followUnlocked({ writingDays: 40, recentBlocks: 0, daysSinceLoss: 10 })).toBe(true);
+  });
+  it('counts the days left from the loss, never below 1 while locked', () => {
+    expect(followDaysLeft({ writingDays: 6, recentBlocks: 0, daysSinceLoss: null })).toBe(4);
+    expect(followDaysLeft({ writingDays: 14, recentBlocks: 0, daysSinceLoss: null })).toBe(0);
+    // 14 writing days but lost 4 days ago: 6 more, not "-4".
+    expect(followDaysLeft({ writingDays: 14, recentBlocks: 0, daysSinceLoss: 4 })).toBe(6);
+    // Blocks still in the window keep it shut even past 10 days since the loss.
+    expect(followDaysLeft({ writingDays: 30, recentBlocks: 3, daysSinceLoss: 12 })).toBe(1);
   });
 });
 
