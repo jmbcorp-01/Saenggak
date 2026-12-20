@@ -70,28 +70,84 @@ class _PressableState extends State<Pressable> {
     return Semantics(
       button: widget.onTap != null && widget.semanticLabel != null,
       label: widget.semanticLabel,
-      child: MouseRegion(
-        cursor: widget.onTap != null ? SystemMouseCursors.click : MouseCursor.defer,
-        onEnter: (_) => setState(() => _hover = true),
-        onExit: (_) => setState(() {
-          _hover = false;
-          _down = false;
-        }),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapDown: widget.onTap == null ? null : (_) => _setDown(true),
-          onTapUp: widget.onTap == null ? null : (_) => _setDown(false),
-          onTapCancel: () => _setDown(false),
-          onTap: widget.onTap,
-          onLongPress: widget.onLongPress == null
-              ? null
-              : () {
-                  _setDown(false);
-                  HapticFeedback.mediumImpact();
-                  widget.onLongPress!();
-                },
-          child: child,
+      child: KeyFocus(
+        onTap: widget.onTap,
+        borderRadius: widget.borderRadius,
+        child: MouseRegion(
+          cursor: widget.onTap != null ? SystemMouseCursors.click : MouseCursor.defer,
+          onEnter: (_) => setState(() => _hover = true),
+          onExit: (_) => setState(() {
+            _hover = false;
+            _down = false;
+          }),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapDown: widget.onTap == null ? null : (_) => _setDown(true),
+            onTapUp: widget.onTap == null ? null : (_) => _setDown(false),
+            onTapCancel: () => _setDown(false),
+            onTap: widget.onTap,
+            onLongPress: widget.onLongPress == null
+                ? null
+                : () {
+                    _setDown(false);
+                    HapticFeedback.mediumImpact();
+                    widget.onLongPress!();
+                  },
+            child: child,
+          ),
         ),
+      ),
+    );
+  }
+}
+
+/// Lets a tap target be reached with Tab and pressed with Enter or Space, and
+/// draws a clear ring around it while the keyboard is on it. For targets built
+/// from a bare [GestureDetector], which the keyboard cannot reach by itself.
+class KeyFocus extends StatefulWidget {
+  const KeyFocus({super.key, required this.child, this.onTap, this.borderRadius = BorderRadius.zero});
+
+  final Widget child;
+  final VoidCallback? onTap;
+  final BorderRadius borderRadius;
+
+  static const _keys = <ShortcutActivator, Intent>{
+    SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+    SingleActivator(LogicalKeyboardKey.numpadEnter): ActivateIntent(),
+    SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
+  };
+
+  @override
+  State<KeyFocus> createState() => _KeyFocusState();
+}
+
+class _KeyFocusState extends State<KeyFocus> {
+  bool _ring = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final onTap = widget.onTap;
+    return FocusableActionDetector(
+      enabled: onTap != null,
+      shortcuts: KeyFocus._keys,
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) {
+            onTap?.call();
+            return null;
+          },
+        ),
+      },
+      onShowFocusHighlight: (v) {
+        if (_ring != v) setState(() => _ring = v);
+      },
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          borderRadius: widget.borderRadius,
+          border: _ring ? Border.all(color: SgColors.ink, width: 2) : null,
+        ),
+        child: widget.child,
       ),
     );
   }

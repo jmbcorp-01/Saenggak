@@ -210,7 +210,10 @@ class _AuthScreenState extends State<AuthScreen> {
               ),
             if (_error != null) ...[
               const SizedBox(height: 12),
-              Text(_error!, style: TextStyle(fontSize: 14, color: SgColors.accentText)),
+              Semantics(
+                liveRegion: true,
+                child: Text(_error!, style: TextStyle(fontSize: 14, color: SgColors.accentText)),
+              ),
             ],
             const SizedBox(height: 24),
             FilledButton(
@@ -303,9 +306,10 @@ class _AuthScreenState extends State<AuthScreen> {
     errorText: error,
     errorMaxLines: 2,
     border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+    // Muted, not outline: the box's edge must stand out 3:1 (WCAG 1.4.11).
     enabledBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(10),
-      borderSide: BorderSide(color: SgColors.outline),
+      borderSide: BorderSide(color: SgColors.muted),
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(10),

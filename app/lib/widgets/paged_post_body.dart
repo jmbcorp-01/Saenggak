@@ -4,6 +4,7 @@ import '../core/post_pages.dart';
 import '../l10n/l10n.dart';
 import '../theme/tokens.dart';
 import 'post_body.dart';
+import 'reading_focus.dart';
 
 /// A post's text, shown as two pages to swipe between when it is long (see
 /// [PostPages]), with dots and "1/2" under it so the second page is never
@@ -39,43 +40,47 @@ class _PagedPostBodyState extends State<PagedPostBody> {
   @override
   Widget build(BuildContext context) {
     final pages = PostPages.split(widget.text);
-    if (pages.length == 1) return PostBody(widget.text, style: widget.style);
+    // Only the words come forward at the reader's eye line; the page bar's
+    // small grey "1/2" would fade below readable contrast.
+    if (pages.length == 1) return ReadingFocus(child: PostBody(widget.text, style: widget.style));
     final page = _page.clamp(0, pages.length - 1);
     final last = page == pages.length - 1;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onHorizontalDragEnd: (d) {
-            final v = d.primaryVelocity ?? 0;
-            if (v < -100) _go(page + 1, pages.length);
-            if (v > 100) _go(page - 1, pages.length);
-          },
-          child: AnimatedSize(
-            duration: SgMotion.medium,
-            curve: SgMotion.ease,
-            alignment: Alignment.topLeft,
-            child: ClipRect(
-              child: AnimatedSwitcher(
-                duration: SgMotion.medium,
-                switchInCurve: SgMotion.ease,
-                switchOutCurve: SgMotion.ease,
-                layoutBuilder: (current, previous) =>
-                    Stack(alignment: Alignment.topLeft, children: [...previous, ?current]),
-                transitionBuilder: (child, animation) {
-                  final incoming = child.key == ValueKey(page);
-                  final from = Offset(incoming ? 0.25 * _direction : -0.25 * _direction, 0);
-                  return SlideTransition(
-                    position: Tween(begin: from, end: Offset.zero).animate(animation),
-                    child: FadeTransition(opacity: animation, child: child),
-                  );
-                },
-                child: Semantics(
-                  key: ValueKey(page),
-                  label: t('{0}장 중 {1}장', [pages.length, page + 1]),
-                  child: PostBody(pages[page], style: widget.style),
+        ReadingFocus(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onHorizontalDragEnd: (d) {
+              final v = d.primaryVelocity ?? 0;
+              if (v < -100) _go(page + 1, pages.length);
+              if (v > 100) _go(page - 1, pages.length);
+            },
+            child: AnimatedSize(
+              duration: SgMotion.medium,
+              curve: SgMotion.ease,
+              alignment: Alignment.topLeft,
+              child: ClipRect(
+                child: AnimatedSwitcher(
+                  duration: SgMotion.medium,
+                  switchInCurve: SgMotion.ease,
+                  switchOutCurve: SgMotion.ease,
+                  layoutBuilder: (current, previous) =>
+                      Stack(alignment: Alignment.topLeft, children: [...previous, ?current]),
+                  transitionBuilder: (child, animation) {
+                    final incoming = child.key == ValueKey(page);
+                    final from = Offset(incoming ? 0.25 * _direction : -0.25 * _direction, 0);
+                    return SlideTransition(
+                      position: Tween(begin: from, end: Offset.zero).animate(animation),
+                      child: FadeTransition(opacity: animation, child: child),
+                    );
+                  },
+                  child: Semantics(
+                    key: ValueKey(page),
+                    label: t('{0}장 중 {1}장', [pages.length, page + 1]),
+                    child: PostBody(pages[page], style: widget.style),
+                  ),
                 ),
               ),
             ),

@@ -211,9 +211,12 @@ class _FooterLinkState extends State<_FooterLink> {
     cursor: SystemMouseCursors.click,
     onEnter: (_) => setState(() => _hover = true),
     onExit: (_) => setState(() => _hover = false),
-    child: GestureDetector(
+    child: KeyFocus(
       onTap: widget.onTap,
-      child: Text(widget.text, style: SgText.small.copyWith(decoration: _hover ? TextDecoration.underline : null)),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: Text(widget.text, style: SgText.small.copyWith(decoration: _hover ? TextDecoration.underline : null)),
+      ),
     ),
   );
 }

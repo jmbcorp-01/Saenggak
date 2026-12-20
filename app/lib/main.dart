@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -13,6 +14,7 @@ import 'core/app_update.dart';
 import 'models/app_version.dart';
 import 'core/appearance.dart';
 import 'core/links.dart';
+import 'core/page_lang.dart';
 import 'core/push.dart';
 import 'data/app_state.dart';
 import 'l10n/l10n.dart';
@@ -26,10 +28,19 @@ import 'widgets/keyboard.dart';
 import 'widgets/symbol_mark.dart';
 import 'widgets/writer_level_ui.dart';
 
+/// Kept for the life of the app: letting it go would turn the view off again.
+// ignore: unused_element
+SemanticsHandle? _webSemantics;
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Flutter on the web builds the screen reader's view only after someone
+  // finds a hidden "enable accessibility" button. Build it from the start.
+  if (kIsWeb) _webSemantics = SemanticsBinding.instance.ensureSemantics();
   await Appearance.instance.load();
   await AppLang.instance.load();
+  setPageLang(AppLang.instance.value);
+  AppLang.instance.addListener(() => setPageLang(AppLang.instance.value));
   await LevelIntroSeen.instance.load();
   final config = await ApiConfig.load();
   if (config.isDemo) {

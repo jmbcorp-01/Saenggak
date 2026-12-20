@@ -59,6 +59,8 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final border = OutlineInputBorder(borderRadius: BorderRadius.circular(10));
+    // The box's edge stands out 3:1 from the page (WCAG 1.4.11).
+    final edge = border.copyWith(borderSide: BorderSide(color: SgColors.muted));
     return Scaffold(
       appBar: AppBar(title: Text(t('비밀번호 다시 만들기'))),
       body: SafeArea(
@@ -78,7 +80,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.done,
               autofillHints: const [AutofillHints.email],
-              decoration: InputDecoration(labelText: t('이메일'), border: border),
+              decoration: InputDecoration(labelText: t('이메일'), border: border, enabledBorder: edge),
             ),
             if (_codeSent) ...[
               const SizedBox(height: 12),
@@ -87,7 +89,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                 controller: _code,
                 keyboardType: TextInputType.number,
                 autofillHints: const [AutofillHints.oneTimeCode],
-                decoration: InputDecoration(labelText: t('인증 코드'), border: border),
+                decoration: InputDecoration(labelText: t('인증 코드'), border: border, enabledBorder: edge),
               ),
               const SizedBox(height: 12),
               TextField(
@@ -95,13 +97,16 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                 controller: _password,
                 obscureText: true,
                 autofillHints: const [AutofillHints.newPassword],
-                decoration: InputDecoration(labelText: t('새 비밀번호 (10자 이상)'), border: border),
+                decoration: InputDecoration(labelText: t('새 비밀번호 (10자 이상)'), border: border, enabledBorder: edge),
                 onSubmitted: (_) => _submit(),
               ),
             ],
             if (_error != null) ...[
               const SizedBox(height: 12),
-              Text(_error!, style: TextStyle(fontSize: 14, color: SgColors.accentText)),
+              Semantics(
+                liveRegion: true,
+                child: Text(_error!, style: TextStyle(fontSize: 14, color: SgColors.accentText)),
+              ),
             ],
             const SizedBox(height: 24),
             FilledButton(

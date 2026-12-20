@@ -112,6 +112,11 @@ class SgColors {
 
   /// Accent used for text.
   static Color get accentText => _p.accentText;
+
+  /// Accent behind white words (buttons, the "new posts" pill). The dark
+  /// palette's brighter accent gives white text only 3.7:1, so words always
+  /// sit on the light palette's accent, 4.5:1 with white (WCAG 1.4.3).
+  static Color get accentFill => SgPalette.light.accent;
   static Color get hover => _p.hover;
   static Color get pressed => _p.pressed;
   static Color get skeleton => _p.skeleton;
@@ -320,7 +325,9 @@ ThemeData buildTheme([SgPalette p = SgPalette.light]) {
     splashFactory: NoSplash.splashFactory,
     highlightColor: p.pressed,
     hoverColor: p.hover,
-    focusColor: p.pressed,
+    // Clearly darker than hover or press, so a keyboard user can see where
+    // they are (KWCAG 초점 표시, WCAG 2.4.7).
+    focusColor: p.ink.withValues(alpha: 0.2),
     iconTheme: IconThemeData(color: p.ink),
     textSelectionTheme: TextSelectionThemeData(
       cursorColor: p.accent,

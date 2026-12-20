@@ -20,6 +20,7 @@ import '../widgets/shell_chrome.dart';
 import '../widgets/skeleton.dart';
 import '../widgets/reading_focus.dart';
 import '../widgets/symbol_mark.dart';
+import '../widgets/pressable.dart';
 
 /// Timeline with "추천" (everyone) and "팔로잉" tabs.
 ///
@@ -201,19 +202,23 @@ class _FeedHeader extends StatelessWidget {
                         Semantics(
                           button: true,
                           label: t('내 프로필'),
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
+                          child: KeyFocus(
                             onTap: onOpenProfile,
-                            // A 32px photo in a 48px touch area.
-                            child: SizedBox.square(
-                              dimension: 48,
-                              child: Center(
-                                child: ExcludeSemantics(
-                                  child: Avatar(
-                                    seed: state.me?.id ?? '',
-                                    level: state.me?.level,
-                                    size: 32,
-                                    photoUrl: state.me?.photoUrl,
+                            borderRadius: BorderRadius.circular(24),
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: onOpenProfile,
+                              // A 32px photo in a 48px touch area.
+                              child: SizedBox.square(
+                                dimension: 48,
+                                child: Center(
+                                  child: ExcludeSemantics(
+                                    child: Avatar(
+                                      seed: state.me?.id ?? '',
+                                      level: state.me?.level,
+                                      size: 32,
+                                      photoUrl: state.me?.photoUrl,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -298,7 +303,7 @@ class _NewPostsPill extends StatelessWidget {
           opacity: show ? 1 : 0,
           duration: SgMotion.medium,
           child: Material(
-            color: SgColors.accent,
+            color: SgColors.accentFill,
             shape: const StadiumBorder(),
             elevation: 4,
             shadowColor: Colors.black.withValues(alpha: 0.3),

@@ -29,8 +29,10 @@ abstract final class ReadingFocusStyle {
   /// nothing around it moves.
   static const grow = 0.045;
 
-  /// Text far from the eye line keeps this much of its strength.
-  static const restOpacity = 0.4;
+  /// Text far from the eye line keeps this much of its strength. Kept at or
+  /// above 0.6 so body text at rest still reads at 4.5:1 or better (WCAG
+  /// 1.4.3) in both palettes: 0.6 of ink on white is about 4.6:1.
+  static const restOpacity = 0.6;
 }
 
 /// Brings [child] forward while it sits at the reader's eye line in the

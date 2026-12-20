@@ -141,12 +141,19 @@ class _HumanCheckScreenState extends State<HumanCheckScreen> {
                       decoration: InputDecoration(
                         hintText: t('위 문장을 그대로 써주세요'),
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(SgRadius.md)),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(SgRadius.md),
+                          borderSide: BorderSide(color: SgColors.muted),
+                        ),
                       ),
                     ),
                   ),
                   if (_error != null) ...[
                     const SizedBox(height: SgSpace.md),
-                    Text(_error!, style: SgText.small.copyWith(color: SgColors.accentText)),
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(_error!, style: SgText.small.copyWith(color: SgColors.accentText)),
+                    ),
                   ],
                   const SizedBox(height: SgSpace.xl),
                   FilledButton(

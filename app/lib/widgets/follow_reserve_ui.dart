@@ -249,7 +249,7 @@ class ReserveSheet extends StatelessWidget {
               key: const Key('reserve-confirm'),
               onPressed: () => Navigator.of(context).pop(true),
               style: FilledButton.styleFrom(
-                backgroundColor: SgColors.accent,
+                backgroundColor: SgColors.accentFill,
                 foregroundColor: SgColors.onAccent,
                 minimumSize: const Size.fromHeight(50),
                 shape: const StadiumBorder(),

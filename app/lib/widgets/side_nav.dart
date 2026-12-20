@@ -130,6 +130,8 @@ class _NavButton extends StatelessWidget {
       selected: active,
       button: true,
       label: item.label,
+      // The tap below is hidden with the rest of the row, so it is given here.
+      onTap: onTap,
       child: ExcludeSemantics(
         child: Tooltip(
           message: expanded ? '' : item.label,
@@ -182,7 +184,7 @@ class _WriteButton extends StatelessWidget {
             child: FilledButton(
               onPressed: onTap,
               style: FilledButton.styleFrom(
-                backgroundColor: SgColors.accent,
+                backgroundColor: SgColors.accentFill,
                 foregroundColor: SgColors.onAccent,
                 textStyle: SgText.label(size: 17),
               ),

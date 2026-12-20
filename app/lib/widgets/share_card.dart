@@ -9,6 +9,7 @@ import '../core/post_pages.dart';
 import '../l10n/l10n.dart';
 import '../theme/tokens.dart';
 import 'symbol_mark.dart';
+import 'pressable.dart';
 
 /// The shape of an exported card, matched to where it will be posted, so
 /// Instagram and the like show the whole card instead of cutting its sides.
@@ -428,19 +429,26 @@ class _CardPages extends StatelessWidget {
                 button: true,
                 label: t('{0}장 중 {1}장', [cards.length, i + 1]),
                 selected: i == page,
-                child: GestureDetector(
-                  key: Key('share-card-dot-$i'),
-                  behavior: HitTestBehavior.opaque,
+                child: KeyFocus(
                   onTap: () => onPage(i),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-                    child: AnimatedContainer(
-                      duration: SgMotion.medium,
-                      width: i == page ? 18 : 7,
-                      height: 7,
-                      decoration: BoxDecoration(
-                        color: i == page ? SgColors.muted : SgColors.line,
-                        borderRadius: BorderRadius.circular(4),
+                  child: GestureDetector(
+                    key: Key('share-card-dot-$i'),
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => onPage(i),
+                    // A 44px touch area around the small dot.
+                    child: SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: Center(
+                        child: AnimatedContainer(
+                          duration: SgMotion.medium,
+                          width: i == page ? 18 : 7,
+                          height: 7,
+                          decoration: BoxDecoration(
+                            color: i == page ? SgColors.muted : SgColors.line,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                        ),
                       ),
                     ),
                   ),
