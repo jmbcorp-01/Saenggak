@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:saenggak/api/demo_backend.dart';
+import 'package:saenggak/screens/human_check_screen.dart';
 import 'package:saenggak/theme/tokens.dart';
 import 'package:saenggak/widgets/post_tile.dart';
 import 'package:saenggak/widgets/pressable.dart';
@@ -18,6 +20,8 @@ Color _faded(Color fg, Color bg, double opacity) => Color.lerp(bg, fg, opacity)!
 Widget _app(Widget child) => MaterialApp(home: Scaffold(body: Center(child: child)));
 
 void main() {
+  humanCheckTests();
+
   testWidgets('a screen reader can press the empathy and quote buttons', (tester) async {
     final handle = tester.ensureSemantics();
     var taps = 0;
@@ -71,5 +75,40 @@ void main() {
     for (final p in [SgPalette.light, SgPalette.dark]) {
       expect(_contrast(p.muted, p.surface), greaterThanOrEqualTo(3));
     }
+  });
+}
+
+void humanCheckTests() {
+  testWidgets('someone who cannot type by hand can speak the check phrase', (tester) async {
+    bool? passed;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async => passed = await Navigator.of(context).push<bool>(
+              MaterialPageRoute(builder: (_) => HumanCheckScreen(backend: DemoBackend(), lang: 'ko')),
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('check-help')), findsOneWidget);
+
+    // A whole phrase at once is refused while typing by hand...
+    await tester.enterText(find.byKey(const Key('check-input')), DemoBackend.demoCheckPhrase);
+    await tester.pump();
+    expect(tester.widget<TextField>(find.byKey(const Key('check-input'))).controller!.text, isEmpty);
+
+    // ...and taken once voice input is on.
+    await tester.tap(find.byKey(const Key('check-voice')));
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('check-input')), DemoBackend.demoCheckPhrase);
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('check-submit')));
+    await tester.pumpAndSettle();
+    expect(passed, isTrue);
   });
 }
