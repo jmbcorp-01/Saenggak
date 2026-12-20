@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api/backend.dart';
 import '../core/human_input_formatter.dart';
 import '../core/typing_session.dart';
+import '../core/links.dart';
 import '../l10n/l10n.dart';
 import '../theme/tokens.dart';
 
@@ -27,6 +28,11 @@ class _HumanCheckScreenState extends State<HumanCheckScreen> {
   String? _error;
   bool _sending = false;
 
+  /// For people who cannot type by hand: the phrase may be spoken instead.
+  /// The server judges only the keyboard rhythm, so a spoken phrase is
+  /// checked on its words alone.
+  bool _voice = false;
+
   @override
   void initState() {
     super.initState();
@@ -45,7 +51,7 @@ class _HumanCheckScreenState extends State<HumanCheckScreen> {
     _session = TypingSession(clock: widget.clock);
     _formatter = HumanInputFormatter(
       session: _session,
-      isVoiceActive: () => false,
+      isVoiceActive: () => _voice,
       onRejected: () => setState(() => _error = t('붙여넣기는 할 수 없어요. 한 글자씩 직접 써주세요.')),
     );
   }
@@ -141,12 +147,37 @@ class _HumanCheckScreenState extends State<HumanCheckScreen> {
                       decoration: InputDecoration(
                         hintText: t('위 문장을 그대로 써주세요'),
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(SgRadius.md)),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(SgRadius.md),
+                          borderSide: BorderSide(color: SgColors.muted),
+                        ),
                       ),
                     ),
                   ),
+                  Row(
+                    children: [
+                      TextButton.icon(
+                        key: const Key('check-voice'),
+                        onPressed: _sending ? null : () => setState(() => _voice = !_voice),
+                        icon: Icon(_voice ? Icons.mic : Icons.mic_none),
+                        label: Text(_voice ? t('음성 입력 끄기') : t('음성으로 입력')),
+                        style: TextButton.styleFrom(foregroundColor: SgColors.ink, minimumSize: const Size(44, 44)),
+                      ),
+                      const Spacer(),
+                      TextButton(
+                        key: const Key('check-help'),
+                        onPressed: () => openPage('support.html'),
+                        style: TextButton.styleFrom(foregroundColor: SgColors.ink, minimumSize: const Size(44, 44)),
+                        child: Text(t('문의하기')),
+                      ),
+                    ],
+                  ),
                   if (_error != null) ...[
                     const SizedBox(height: SgSpace.md),
-                    Text(_error!, style: SgText.small.copyWith(color: SgColors.accentText)),
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(_error!, style: SgText.small.copyWith(color: SgColors.accentText)),
+                    ),
                   ],
                   const SizedBox(height: SgSpace.xl),
                   FilledButton(

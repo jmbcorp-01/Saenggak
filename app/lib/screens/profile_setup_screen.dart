@@ -169,7 +169,11 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                 helperText: t('초대받았다면 받은 코드를 넣어 주세요.'),
               ),
             ),
-          if (_error != null) Text(_error!, style: TextStyle(fontSize: 14, color: SgColors.accentText)),
+          if (_error != null)
+            Semantics(
+              liveRegion: true,
+              child: Text(_error!, style: TextStyle(fontSize: 14, color: SgColors.accentText)),
+            ),
         ],
       ),
     );

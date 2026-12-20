@@ -28,6 +28,7 @@ class QuoteButton extends StatelessWidget {
     return Semantics(
       button: !done && onTap != null,
       label: done ? t('이미 퍼감') : t('한 줄 덧붙여 퍼가기'),
+      onTap: done ? null : onTap,
       child: ExcludeSemantics(
         child: IconButton(
           tooltip: done ? t('이미 퍼간 생각이에요.') : t('한 줄 덧붙여 퍼가기'),
@@ -129,13 +130,12 @@ class QuotedByRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final first = quoters.first;
-    final text = quoters.length > 1
-        ? t('{0}님 등이 한 줄을 덧붙였어요', [first.name])
-        : t('{0}님이 한 줄을 덧붙였어요', [first.name]);
+    final text = quoters.length > 1 ? t('{0}님 등이 한 줄을 덧붙였어요', [first.name]) : t('{0}님이 한 줄을 덧붙였어요', [first.name]);
     const face = 22.0;
     return Semantics(
       button: onTap != null,
       label: text,
+      onTap: onTap,
       child: ExcludeSemantics(
         child: Material(
           color: SgColors.band,
@@ -193,6 +193,7 @@ class MyQuoteCount extends StatelessWidget {
     return Semantics(
       button: onTap != null,
       label: t('퍼감 {0}, 나에게만 보여요', [count]),
+      onTap: onTap,
       child: ExcludeSemantics(
         child: TextButton.icon(
           onPressed: onTap,
@@ -398,7 +399,7 @@ class _QuoteSheetState extends State<QuoteSheet> {
                 key: const Key('quote-send'),
                 onPressed: verdict == QuoteVerdict.ok && !_sending ? _send : null,
                 style: FilledButton.styleFrom(
-                  backgroundColor: SgColors.accent,
+                  backgroundColor: SgColors.accentFill,
                   foregroundColor: SgColors.onAccent,
                   disabledBackgroundColor: SgColors.line,
                   disabledForegroundColor: SgColors.muted,

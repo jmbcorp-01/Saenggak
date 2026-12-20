@@ -9,7 +9,6 @@ import 'avatar.dart';
 import 'pressable.dart';
 import 'paged_post_body.dart';
 import 'quote_ui.dart';
-import 'reading_focus.dart';
 
 export 'avatar.dart';
 
@@ -271,22 +270,22 @@ class _PostTileState extends State<PostTile> {
                         const SizedBox(height: 48),
                     ],
                   ),
-                  ReadingFocus(
-                    child: Padding(
-                      padding: const EdgeInsets.only(right: SgSpace.sm),
-                      child: AnimatedSize(
+                  // The text, not the page bar under it, comes forward at the eye line
+                  // (see PagedPostBody).
+                  Padding(
+                    padding: const EdgeInsets.only(right: SgSpace.sm),
+                    child: AnimatedSize(
+                      duration: SgMotion.medium,
+                      curve: SgMotion.ease,
+                      alignment: Alignment.topLeft,
+                      child: AnimatedSwitcher(
                         duration: SgMotion.medium,
-                        curve: SgMotion.ease,
-                        alignment: Alignment.topLeft,
-                        child: AnimatedSwitcher(
-                          duration: SgMotion.medium,
-                          layoutBuilder: (current, previous) =>
-                              Stack(alignment: Alignment.topLeft, children: [...previous, ?current]),
-                          child: PagedPostBody(
-                            translated ? post.translation! : post.body,
-                            key: ValueKey(translated),
-                            style: SgText.body,
-                          ),
+                        layoutBuilder: (current, previous) =>
+                            Stack(alignment: Alignment.topLeft, children: [...previous, ?current]),
+                        child: PagedPostBody(
+                          translated ? post.translation! : post.body,
+                          key: ValueKey(translated),
+                          style: SgText.body,
                         ),
                       ),
                     ),
@@ -395,27 +394,30 @@ class _AuthorLineState extends State<_AuthorLine> {
         cursor: widget.onTap != null ? SystemMouseCursors.click : MouseCursor.defer,
         onEnter: (_) => setState(() => _hover = true),
         onExit: (_) => setState(() => _hover = false),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
+        child: KeyFocus(
           onTap: widget.onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              widthFactor: 1,
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(
-                      text: widget.name,
-                      style: SgText.name.copyWith(
-                        decoration: _hover && widget.onTap != null ? TextDecoration.underline : null,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: widget.onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                widthFactor: 1,
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: widget.name,
+                        style: SgText.name.copyWith(
+                          decoration: _hover && widget.onTap != null ? TextDecoration.underline : null,
+                        ),
                       ),
-                    ),
-                    TextSpan(text: widget.rest, style: SgText.meta),
-                  ],
+                      TextSpan(text: widget.rest, style: SgText.meta),
+                    ],
+                  ),
+                  overflow: TextOverflow.ellipsis,
                 ),
-                overflow: TextOverflow.ellipsis,
               ),
             ),
           ),
@@ -475,62 +477,67 @@ class _EmpathyButtonState extends State<EmpathyButton> with SingleTickerProvider
       container: true,
       button: widget.onTap != null,
       label: t('공감 {0}{1}', [widget.count, active ? t(', 공감함') : '']),
+      onTap: widget.onTap == null ? null : _tap,
       child: ExcludeSemantics(
         child: MouseRegion(
           cursor: widget.onTap != null ? SystemMouseCursors.click : MouseCursor.defer,
           onEnter: (_) => setState(() => _hover = true),
           onExit: (_) => setState(() => _hover = false),
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          child: KeyFocus(
             onTap: widget.onTap == null ? null : _tap,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // A soft accent circle behind the icon under the mouse.
-                  AnimatedContainer(
-                    duration: SgMotion.fast,
-                    width: 32,
-                    height: 32,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: _hover && widget.onTap != null
-                          ? SgColors.accent.withValues(alpha: 0.1)
-                          : SgColors.accent.withValues(alpha: 0),
+            borderRadius: BorderRadius.circular(22),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: widget.onTap == null ? null : _tap,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // A soft accent circle behind the icon under the mouse.
+                    AnimatedContainer(
+                      duration: SgMotion.fast,
+                      width: 32,
+                      height: 32,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: _hover && widget.onTap != null
+                            ? SgColors.accent.withValues(alpha: 0.1)
+                            : SgColors.accent.withValues(alpha: 0),
+                      ),
+                      child: ScaleTransition(
+                        scale: _scale,
+                        child: EmpathyIcon(active: active, color: color),
+                      ),
                     ),
-                    child: ScaleTransition(
-                      scale: _scale,
-                      child: EmpathyIcon(active: active, color: color),
-                    ),
-                  ),
-                  const SizedBox(width: 2),
-                  ClipRect(
-                    child: AnimatedSwitcher(
-                      duration: SgMotion.medium,
-                      switchInCurve: SgMotion.ease,
-                      switchOutCurve: Curves.easeIn,
-                      transitionBuilder: (child, animation) {
-                        final incoming = child.key == ValueKey(widget.count);
-                        final from = Offset(0, incoming ? 0.8 * _direction : -0.8 * _direction);
-                        return SlideTransition(
-                          position: Tween(begin: from, end: Offset.zero).animate(animation),
-                          child: FadeTransition(opacity: animation, child: child),
-                        );
-                      },
-                      child: Text(
-                        '${widget.count}',
-                        key: ValueKey(widget.count),
-                        style: SgText.small.copyWith(
-                          color: color,
-                          fontWeight: active ? FontWeight.w500 : FontWeight.w400,
-                          fontFeatures: const [FontFeature.tabularFigures()],
+                    const SizedBox(width: 2),
+                    ClipRect(
+                      child: AnimatedSwitcher(
+                        duration: SgMotion.medium,
+                        switchInCurve: SgMotion.ease,
+                        switchOutCurve: Curves.easeIn,
+                        transitionBuilder: (child, animation) {
+                          final incoming = child.key == ValueKey(widget.count);
+                          final from = Offset(0, incoming ? 0.8 * _direction : -0.8 * _direction);
+                          return SlideTransition(
+                            position: Tween(begin: from, end: Offset.zero).animate(animation),
+                            child: FadeTransition(opacity: animation, child: child),
+                          );
+                        },
+                        child: Text(
+                          '${widget.count}',
+                          key: ValueKey(widget.count),
+                          style: SgText.small.copyWith(
+                            color: color,
+                            fontWeight: active ? FontWeight.w500 : FontWeight.w400,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

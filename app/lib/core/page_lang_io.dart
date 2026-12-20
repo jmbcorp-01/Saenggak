@@ -1,0 +1,1 @@
+void setPageLang(String lang) {}

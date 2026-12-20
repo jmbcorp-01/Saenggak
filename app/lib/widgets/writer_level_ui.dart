@@ -48,6 +48,7 @@ class LevelRow extends StatelessWidget {
     return Semantics(
       button: true,
       label: '${t('단계')}: $title. $detail',
+      onTap: onTap,
       child: ExcludeSemantics(
         child: Material(
           color: Colors.transparent,
