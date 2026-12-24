@@ -1,11 +1,12 @@
 import type { APIGatewayProxyEventV2, APIGatewayProxyResultV2 } from 'aws-lambda';
-import { isCode, platformOf } from '../growth/codes.js';
-import { getAppPage, invitePage, langFrom, missingPage, postPage, sitemap, type StoreLinks } from '../growth/pages.js';
+import { CHALLENGE } from '../growth/challenge.js';
+import { isCode, koreaDay, platformOf } from '../growth/codes.js';
+import { challengePage, getAppPage, invitePage, langFrom, missingPage, postPage, sitemap, type StoreLinks } from '../growth/pages.js';
 import type { GrowthRepository } from '../services/growthPorts.js';
 import { AuroraGrowthRepository } from '../services/growthRepository.js';
 import { isUuid } from './http.js';
 
-type Deps = { growth: GrowthRepository; site: string; stores: StoreLinks };
+type Deps = { growth: GrowthRepository; site: string; stores: StoreLinks; now?: () => Date };
 
 /** Posts in the sitemap; search engines read at most 50,000 a file. */
 const SITEMAP_SIZE = 5000;
@@ -21,11 +22,12 @@ const html = (statusCode: number, body: string, maxAge: number): APIGatewayProxy
 
 /**
  * Pages for people who are not signed in, at the site's own addresses
- * (CloudFront sends /i/*, /p/*, /get and /sitemap-posts.xml here under /public):
+ * (CloudFront sends /i/*, /p/*, /get, /challenge and /sitemap-posts.xml here under /public):
  *   GET /public/i/{code}             what Saenggak is, with the code kept for sign-up
  *   GET /public/p/{id}               one shareable post
  *   GET /public/sitemap-posts.xml    every shareable post, for search engines
  *   GET /public/get                  the app: straight to the phone's store, else a page of the ways in
+ *   GET /public/challenge?c={code}   the New Year challenge, its questions and the ways in
  *   GET /public/app-version          the versions the app asks for at start, with each store's link
  */
 export const publicHandler = (deps: Deps) => async (event: APIGatewayProxyEventV2): Promise<APIGatewayProxyResultV2> => {
@@ -58,6 +60,17 @@ export const publicHandler = (deps: Deps) => async (event: APIGatewayProxyEventV
         const store = platform === 'web' ? undefined : deps.stores[platform];
         if (store) return { statusCode: 302, headers: { location: store, 'cache-control': 'no-store' } };
         return html(200, getAppPage({ lang, site: deps.site, stores: deps.stores }), 0);
+      }
+
+      case 'GET /public/challenge': {
+        const asked = event.queryStringParameters?.c;
+        const target = isCode(asked) ? await deps.growth.resolveCode(asked) : null;
+        const code = target?.code ?? CHALLENGE.code;
+        await deps.growth.recordClick(code, platformOf(event.headers?.['user-agent']));
+        const questions = await deps.growth.approvedQuestions(CHALLENGE.from, CHALLENGE.to);
+        const today = koreaDay(deps.now?.() ?? new Date());
+        // Not cached: it counts visits, carries the code and changes each day.
+        return html(200, challengePage({ site: deps.site, today, code, questions, stores: deps.stores }), 0);
       }
 
       case 'GET /public/app-version': {

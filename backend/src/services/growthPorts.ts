@@ -57,6 +57,8 @@ export interface GrowthRepository {
   recordSource(userId: string, code: string): Promise<SourceResult>;
   /** The approved question for the person's own calendar day. */
   todayQuestion(userId: string): Promise<Question | null>;
+  /** The approved questions from one day to another, both included, in order. */
+  approvedQuestions(from: string, to: string): Promise<Question[]>;
   /** A published post whose writer allows sharing and did not exclude it. */
   publicPost(postId: string): Promise<PublicPost | null>;
   /** Shareable posts for the sitemap, newest first. */

@@ -304,6 +304,10 @@ function growthRepo(over: Partial<GrowthRepository> = {}): GrowthRepository & { 
     recordClick: async (c, p) => void log.push(`click ${c} ${p}`),
     recordSource: async (_u, c) => (c === 'ABCDEFGH' ? 'ok' : c === 'mine-code' ? 'self' : 'unknown_code'),
     todayQuestion: async () => ({ id: 'q', day: '2026-11-27', textKo: '오늘 웃은 일은?', textEn: 'What made you smile today?', status: 'approved' }),
+    approvedQuestions: async () => [
+      { id: 'q1', day: '2027-01-01', textKo: '올해 첫 생각은?', textEn: 'First thought?', status: 'approved' },
+      { id: 'q2', day: '2027-01-02', textKo: '<고마운> 일은?', textEn: 'Thanks?', status: 'approved' },
+    ],
     publicPost: async (id) =>
       id === POST ? { id, body: '생각', lang: 'ko', authorName: null, typingMs: 60_000, empathyCount: 1, createdAt: '2026-11-27' } : null,
     publicPostIds: async () => [{ id: POST, at: '2026-11-27' }],
@@ -397,6 +401,35 @@ describe('public routes', () => {
     const r = parse(await h()(pub('GET /public/get')));
     expect(r.status).toBe(200);
     expect(r.headers['cache-control']).toBe('no-store');
+  });
+
+  it('shows the challenge with the day’s question and counts the channel that sent people', async () => {
+    const at = async (now: string, c?: string) => {
+      const repo = growthRepo();
+      const handler = publicHandler({ growth: repo, site: SITE, stores: { ios: 'https://apps.apple.com/app/id1' }, now: () => new Date(now) });
+      const r = parse(await handler(pub('GET /public/challenge', { queryStringParameters: c ? { c } : undefined })));
+      return { ...r, text: String(r.body), log: repo.log };
+    };
+    // 23:59 on 31 December in Korea, then a minute later.
+    const before = await at('2026-12-31T14:59:00Z');
+    expect(before.status).toBe(200);
+    expect(before.headers['cache-control']).toBe('no-store');
+    expect(before.text).toContain('1월 1일 금요일에 시작합니다');
+    expect(before.text).not.toContain('오늘의 질문');
+    expect(before.text).toContain(`${SITE}/challenge/og.png`);
+    expect(before.log).toEqual(['click ny31-web ios']);
+    expect((await at('2026-12-31T15:00:00Z')).text).toContain('오늘은 1일째입니다');
+
+    const second = await at('2027-01-02T03:00:00Z', 'ABCDEFGH');
+    expect(second.text).toContain('<p class="q">&lt;고마운&gt; 일은?</p>');
+    expect(second.text).toContain('?c=ABCDEFGH');
+    expect(second.log).toEqual(['click ABCDEFGH ios']);
+
+    // A code nobody made counts as the page's own, and is not shown.
+    const odd = await at('2027-01-02T03:00:00Z', 'nope-x');
+    expect(odd.log).toEqual(['click ny31-web ios']);
+    expect(odd.text).not.toContain('nope-x');
+    expect((await at('2027-01-31T15:00:00Z')).text).toContain('끝났습니다');
   });
 
   it('tells the app which versions to ask for, with each store link', async () => {
