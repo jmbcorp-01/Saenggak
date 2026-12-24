@@ -7,8 +7,9 @@ INSERT INTO link_codes (code, channel, label) VALUES
   ('ny31-threads', 'threads', '31일 한 줄 쓰기: 스레드');
 
 -- One question a day. The page and the app both read this table, so a change
--- on the console (오늘의 질문) shows in both. A question an admin has already
--- approved for a day is kept.
+-- on the console (오늘의 질문) shows in both. These replace whatever
+-- those days had, approved ones too (the owner's choice, 2026-12-24), so the
+-- cards, the page and the app say the same.
 INSERT INTO daily_questions (day, text_ko, text_en, status) VALUES
   ('2027-01-01', '올해 첫날, 가장 먼저 떠오른 생각은?', 'What was your first thought this year?', 'approved'),
   ('2027-01-02', '작년의 나에게 고마운 일 하나는?', 'What is one thing you would thank last year''s you for?', 'approved'),
@@ -41,5 +42,4 @@ INSERT INTO daily_questions (day, text_ko, text_en, status) VALUES
   ('2027-01-29', '이번 달에 새로 알게 된 것은?', 'What did you learn this month?', 'approved'),
   ('2027-01-30', '한 달 전과 달라진 점이 있다면?', 'What has changed since a month ago?', 'approved'),
   ('2027-01-31', '1월을 짧은 글로 남긴다면?', 'How would you put January into a few words?', 'approved')
-ON CONFLICT (day) DO UPDATE SET text_ko = EXCLUDED.text_ko, text_en = EXCLUDED.text_en, status = 'approved'
-  WHERE daily_questions.status = 'draft';
+ON CONFLICT (day) DO UPDATE SET text_ko = EXCLUDED.text_ko, text_en = EXCLUDED.text_en, status = 'approved';
