@@ -450,7 +450,7 @@ export class SaenggakStack extends Stack {
     ];
     for (const [path, method, integration] of routes) http.addRoutes({ path, methods: [method], integration });
     // Public pages need no sign-in; the origin header still keeps them behind CloudFront.
-    for (const path of ['/public/i/{code}', '/public/p/{id}', '/public/get', '/public/app-version', '/public/sitemap-posts.xml']) {
+    for (const path of ['/public/i/{code}', '/public/p/{id}', '/public/get', '/public/challenge', '/public/app-version', '/public/sitemap-posts.xml']) {
       http.addRoutes({ path, methods: [M.GET], integration: publicIntegration, authorizer: new HttpNoneAuthorizer() });
     }
 
@@ -573,7 +573,7 @@ export class SaenggakStack extends Stack {
     );
     const apiUrl = `https://${webHost}/api`;
     // Invite links (/i/CODE), shareable posts (/p/ID), the app link behind
-    // the start screen's QR code (/get) and the posts' sitemap are
+    // the start screen's QR code (/get), the New Year challenge (/challenge) and the posts' sitemap are
     // pages at the site's own addresses, made by the public function. The
     // pages say how long they may be kept: invite pages not at all (each
     // visit is a click), post pages a minute.
@@ -589,7 +589,7 @@ export class SaenggakStack extends Stack {
       enableAcceptEncodingGzip: true,
       enableAcceptEncodingBrotli: true,
     });
-    for (const pattern of ['/i/*', '/p/*', '/get', '/sitemap-posts.xml']) {
+    for (const pattern of ['/i/*', '/p/*', '/get', '/challenge', '/sitemap-posts.xml']) {
       cdn.addBehavior(pattern, apiOrigin, {
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
         cachePolicy: publicCache,

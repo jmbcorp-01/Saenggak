@@ -139,6 +139,15 @@ export class AuroraGrowthRepository extends AuroraRepository implements GrowthRe
     return r ? question(r) : null;
   }
 
+  async approvedQuestions(from: string, to: string): Promise<Question[]> {
+    const rows = await this.query(
+      `SELECT id::text, day::text, text_ko, text_en, status FROM daily_questions
+       WHERE status = 'approved' AND day BETWEEN CAST(:from AS date) AND CAST(:to AS date) ORDER BY day`,
+      { from, to },
+    );
+    return rows.map(question);
+  }
+
   async publicPost(postId: string): Promise<PublicPost | null> {
     const [r] = await this.query(
       `SELECT p.id::text, p.body, p.lang, p.typing_ms, p.created_at::text, ${SHOWN_NAME} AS name,

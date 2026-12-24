@@ -86,6 +86,12 @@ Accounts set up by hand in the secret (`threadsUserId`/`threadsToken`,
 - `https://saenggak.app/get` sends an iPhone to the App Store and an Android
   phone to Google Play, and shows a computer a page with both. The web start
   screen's QR code (on a computer) and 앱 설치하기 button (on a phone) use it.
+- `https://saenggak.app/challenge` is the January 2027 writing challenge
+  (31일 한 줄 쓰기): how to take part, the day's question and all 31. The
+  questions are the approved ones in 오늘의 질문, so editing one on the console
+  changes the page and the app together. Link to it with `?c=ny31-ig` or
+  `?c=ny31-threads` to count each channel; without a code a visit counts as
+  `ny31-web`.
 - The store links default to `https://apps.apple.com/app/id6839521849` and
   `https://play.google.com/store/apps/details?id=app.saenggak`. Set the GitHub
   Actions variables `IOS_APP_URL` or `ANDROID_APP_URL` only to override them. Then rerun the

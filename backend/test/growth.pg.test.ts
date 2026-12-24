@@ -53,6 +53,15 @@ describe.skipIf(!url)('AuroraGrowthRepository on Postgres', () => {
     await client?.end();
   });
 
+  it('has a question for every day of the New Year challenge, and codes for its channels', async () => {
+    const all = await repo.approvedQuestions('2027-01-01', '2027-01-31');
+    expect(all.map((q) => Number(q.day.slice(8)))).toEqual(Array.from({ length: 31 }, (_, i) => i + 1));
+    for (const q of all) expect([...q.textKo].length).toBeLessThanOrEqual(40);
+    for (const c of ['ny31-web', 'ny31-ig', 'ny31-threads']) expect((await repo.resolveCode(c))?.code).toBe(c);
+    // The rest of the tests count from today, which may fall in that January.
+    await sql('DELETE FROM daily_questions');
+  });
+
   it('keeps sharing off until the writer turns it on', async () => {
     expect(await repo.sharing(A)).toEqual({ shareOk: false, anonymous: false });
     expect(await repo.setSharing(A, { shareOk: true, anonymous: false })).toBe(true);
